@@ -11,7 +11,7 @@ class WidgetThemeTest {
     @Test
     fun `浅色与深色使用不同卡片底色`() {
         assertEquals(0xFFFFFFFF.toInt(), WidgetTheme.palette(false).card)
-        assertEquals(0xFF1A1D21.toInt(), WidgetTheme.palette(true).card)
+        assertEquals(0xFF292929.toInt(), WidgetTheme.palette(true).card)
         assertNotEquals(WidgetTheme.palette(false).title, WidgetTheme.palette(true).title)
     }
 
