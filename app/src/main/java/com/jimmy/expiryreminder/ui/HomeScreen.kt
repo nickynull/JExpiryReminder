@@ -1500,8 +1500,11 @@ private fun ListModeSwitcher(
  * 键盘弹出时被顶到键盘上方，边输边看结果。
  *
  * 搜索胶囊自己就是切分类的手势面（不再有单独的分类指示胶囊），两种状态靠提示文案区分：
- * - 未聚焦：「滑动切换分类/点击输入文字」，左右滑动切分类，点一下进入搜索模式；
- * - 已聚焦：「输入文字搜索物品/上滑退出搜索」，上滑清空输入并退出搜索，回到可滑动状态。
+ * - 未进入搜索：「滑动切换分类/点击输入文字」，左右滑动切分类，点一下进入搜索模式；
+ * - 已进入搜索：「输入文字搜索物品/上滑退出搜索」，上滑清空输入并退出搜索，回到可滑动状态。
+ *
+ * 搜索模式 = 输入框有焦点，或搜索词还没清空。键盘收起时按有没有字分流：
+ * 还有字就留在搜索模式（保留筛选结果）并顺手摘掉焦点，空了才清空并整体退出。
  */
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -1522,23 +1525,28 @@ private fun HomeFloatingBar(
     // 手势和退出都跑在协程里，用 rememberUpdatedState 保证读到最新回调
     val latestStep by rememberUpdatedState(onStep)
     val latestChange by rememberUpdatedState(onKeywordChange)
-    // 是否处于「输入文字搜索」模式：以输入框真实焦点为准
-    var searching by remember { mutableStateOf(false) }
+    // 是否处于「输入文字搜索」模式：输入框有焦点，或有未清空的搜索词（键盘收起后仍保留结果）
+    var focused by remember { mutableStateOf(false) }
+    val searching = focused || keyword.isNotEmpty()
     val swipeThreshold = with(LocalDensity.current) { 40.dp.toPx() }
     val exitSearch = {
         latestChange("")
         focusManager.clearFocus()
         keyboard?.hide()
     }
-    // 键盘从「显示」变「收起」也算退出搜索：系统返回键收键盘时焦点往往还留在输入框上，
-    // 只靠 onFocusChanged 收不到。这里先等键盘真正出现过一次，避免刚聚焦时的那一帧误判。
+    // 键盘从「显示」变「收起」时按搜索词分流：系统返回键收键盘时焦点往往还留在输入框上，
+    // 只靠 onFocusChanged 收不到。先等键盘真正出现过一次，避免刚聚焦时的那一帧误判；
+    // 收起时还有字 → 留在搜索模式并摘掉焦点（keyword 变化也触发，兜住键盘收起后点 × 清空的情况），
+    // 空了才整体退出。
     val imeVisible = WindowInsets.isImeVisible
     var imeShown by remember { mutableStateOf(false) }
-    LaunchedEffect(imeVisible, searching) {
+    LaunchedEffect(imeVisible, searching, keyword) {
         when {
             !searching -> imeShown = false
             imeVisible -> imeShown = true
-            imeShown -> exitSearch()
+            // 收起时空了 → 整体退出；还有字 → 留在搜索模式，只把焦点摘掉
+            imeShown && keyword.isEmpty() -> exitSearch()
+            imeShown -> focusManager.clearFocus()
         }
     }
 
@@ -1566,7 +1574,11 @@ private fun HomeFloatingBar(
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                    ) { focusRequester.requestFocus() }
+                    ) {
+                        // 已在搜索模式（键盘收起但仍有词）：先清焦点再要回，才能重新拉起键盘
+                        if (searching) focusManager.clearFocus()
+                        focusRequester.requestFocus()
+                    }
                     .pointerInput(searching, canSwitch) {
                         // 都挂在 Initial 阶段手工判方向：子节点（输入框/点击态）拿不到未消费的位移
                         if (searching) {
@@ -1683,7 +1695,7 @@ private fun HomeFloatingBar(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .focusRequester(focusRequester)
-                                .onFocusChanged { searching = it.isFocused },
+                                .onFocusChanged { focused = it.isFocused },
                         )
                     }
                     if (keyword.isNotEmpty()) {
