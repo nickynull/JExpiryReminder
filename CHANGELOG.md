@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.5.0](https://github.com/nickynull/JExpiryReminder/compare/v2.4.0...v2.5.0) (2026-11-29)
+
+
+### Features
+
+* **search:** 键盘收起时按搜索词分流，有字保留搜索模式并摘焦点 ([0f34b8c](https://github.com/nickynull/JExpiryReminder/commit/0f34b8c7b911d337a4ab214ffce3856ebd8978ff))
+
 ## [2.4.0](https://github.com/nickynull/JExpiryReminder/compare/v2.3.0...v2.4.0) (2026-11-27)
 
 
