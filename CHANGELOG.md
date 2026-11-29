@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.6.1](https://github.com/nickynull/JExpiryReminder/compare/v2.6.0...v2.6.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* **test:** 深色卡片底色断言同步为 [#292929](https://github.com/nickynull/JExpiryReminder/issues/292929)（对齐 2026-11-29 视觉定案） ([d7fab05](https://github.com/nickynull/JExpiryReminder/commit/d7fab05cb10274e47a5159303dcb0ea9cd3af8e2))
+
 ## [2.6.0](https://github.com/nickynull/JExpiryReminder/compare/v2.5.0...v2.6.0) (2026-11-29)
 
 
