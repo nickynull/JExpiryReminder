@@ -5,7 +5,7 @@
     android:layout_height="match_parent"
     android:orientation="vertical"
     android:background="@drawable/widget_preview_bg"
-    android:padding="16dp">
+    android:padding="8dp">
 
     <!-- 标题行：单一总数 N 提醒 + 右侧圆钮（图标白色，同 Provider 浅色主题赋值） -->
     <LinearLayout

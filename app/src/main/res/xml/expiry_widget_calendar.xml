@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    日历小组件元数据：4×2。宽度保持 4 格（250dp），高度 2 格（标准桌面 110dp，
+    ColorOS 约 216dp）。主布局已压紧间距，可在 2 格高内放下头部 + 6 行日历。
+-->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_calendar_desc"
+    android:minWidth="250dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="250dp"
+    android:minResizeHeight="110dp"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="1800000"
+    android:initialLayout="@layout/widget_calendar"
+    android:previewImage="@drawable/widget_preview_calendar"
+    android:previewLayout="@layout/widget_preview_calendar"
+    android:widgetCategory="home_screen" />

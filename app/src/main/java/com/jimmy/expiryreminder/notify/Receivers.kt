@@ -93,6 +93,9 @@ internal suspend fun rescheduleAll(context: Context) {
         settings.notifyEnabled.value, settings.notifyTime.value, settings.useAlarmClock.value,
         settings.liveUpdateEnabled.value,
     )
+    // 桌面小组件跟着重排刷新：跨天/时间变化后头部日期、农历、今日列表都要重渲染
+    com.jimmy.expiryreminder.widget.ExpiryWidgetBase.refreshAll(context)
+    com.jimmy.expiryreminder.widget.ExpiryWidgetCalendar.refreshAll(context)
 }
 
 /** 开机重排：系统重启后闹钟全部丢失，按当前数据重新排程。 */

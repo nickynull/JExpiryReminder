@@ -443,7 +443,6 @@ class ExpiryStore private constructor() {
         lastHashes.clear()
         lastHashes.putAll(hashes)
         val next = current.copy(items = stamped, revision = clock)
-        _state.value = next
 
         val file = ImageStore.dataFile(context)
         file.parentFile?.mkdirs()
@@ -460,6 +459,12 @@ class ExpiryStore private constructor() {
             categoryRemindDefaults = next.categoryRemindDefaults,
         )
         AtomicFiles.writeText(file, payload.toJson().toString(2))
+
+        // 必须先落盘再发状态（2026-11-29 教训）：App.kt 收集到 state 变化就广播刷新
+        // 小组件，Provider 收到广播后立刻读 data.json——若先发后写，刷新会读到旧文件，
+        // 出现「加了物品日历圆标/列表不刷新」的竞态。StateFlow 会吞掉中间值，最后一次
+        // 发射（即本次写盘之后的发射）必然触发一次读到大盘新文件的刷新。
+        _state.value = next
     }
 
     /** 供导入后整体重载。 */

@@ -6,7 +6,7 @@ import com.jimmy.expiryreminder.R
 import com.jimmy.expiryreminder.core.ExpiryStatus
 import com.jimmy.expiryreminder.core.SettingsStore
 
-/** 小组件配色：完全跟随应用主题，不提供独立的外观开关。 */
+/** 小组件配色：显式 light/dark 跟随应用设置，system 档跟随系统全局深色（对齐 ColorOS 待办组件）。 */
 data class WidgetPalette(
     val card: Int,
     val title: Int,
@@ -21,14 +21,27 @@ object WidgetTheme {
         SettingsStore.ThemeMode.light -> false
         SettingsStore.ThemeMode.dark -> true
         else -> {
-            val mask = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
-            mask == Configuration.UI_MODE_NIGHT_YES
+            // 跟随系统深色：优先读系统全局 uiMode（Resources.getSystem 不受
+            // ColorOS「深色模式适用范围」按应用排除的影响——被排除的应用进程
+            // uiMode 仍是 NIGHT_NO，但小组件在桌面应与系统同步，对齐 ColorOS
+            // 待办组件行为）；部分 ROM 系统资源配置里 uiMode 可能未定义，回落
+            // 应用进程配置。
+            val sysMask = android.content.res.Resources.getSystem().configuration.uiMode and
+                Configuration.UI_MODE_NIGHT_MASK
+            if (sysMask == Configuration.UI_MODE_NIGHT_UNDEFINED) {
+                val mask = context.resources.configuration.uiMode and
+                    Configuration.UI_MODE_NIGHT_MASK
+                mask == Configuration.UI_MODE_NIGHT_YES
+            } else {
+                sysMask == Configuration.UI_MODE_NIGHT_YES
+            }
         }
     }
 
     fun palette(dark: Boolean): WidgetPalette = if (dark) {
         WidgetPalette(
-            card = 0xFF1A1D21.toInt(),
+            // 卡片底色对齐 ColorOS 待办组件（实测截图 ≈ RGB(40,42,41)，2026-11-29）
+            card = 0xFF292929.toInt(),
             title = 0xFFE3E6EA.toInt(),
             name = 0xFFE3E6EA.toInt(),
             muted = 0xFFA2A9B5.toInt(),

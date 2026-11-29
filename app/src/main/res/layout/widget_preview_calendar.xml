@@ -1,0 +1,259 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    日历小组件的选择器静态预览：静态样例数据，视觉与真实渲染一致。
+    真实卡片见 widget_calendar.xml；ColorOS 只认 previewImage PNG（由
+    tools/gen_widget_preview_calendar.py 生成），本布局仅原生 Android 12+ 启动器生效。
+    样例月份 = 2026 年 11 月（周日起始，29 号今天高亮）。到期标记（数字下方
+    8dp 数字圆标）仅体现在 previewImage PNG，本布局未画。
+    4×2 尺寸，间距较原 4×4 压紧。
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="@drawable/widget_preview_bg"
+    android:padding="8dp">
+
+    <!-- 头部：日期 + 农历（恒显），无节日的普通日；右侧圆钮 -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:text="11月29日"
+                    android:textColor="#1F2D3D"
+                    android:textSize="14dp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:includeFontPadding="false"
+                    android:text="丙午马年十月廿五"
+                    android:textColor="#8A94A6"
+                    android:textSize="11dp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <ImageView
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/widget_cam_bg_light"
+            android:contentDescription="@null"
+            android:padding="4dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_widget_camera"
+            android:tint="#FFFFFF" />
+
+        <TextView
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/widget_add_bg"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:text="+"
+            android:textColor="#FFFFFF"
+            android:textSize="15dp" />
+    </LinearLayout>
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0.5dp"
+        android:layout_marginTop="4dp"
+        android:background="#1F8A94A6" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:baselineAligned="false"
+        android:orientation="horizontal">
+
+        <!-- 左：今日到期 2 行（与 widget_item.xml 同款） -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="0.55"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:background="@drawable/widget_row_expired"
+                android:gravity="center_vertical"
+                android:minHeight="26dp"
+                android:orientation="horizontal"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp">
+
+                <ImageView
+                    android:layout_width="3dp"
+                    android:layout_height="12dp"
+                    android:contentDescription="@null"
+                    android:scaleType="fitXY"
+                    android:src="@drawable/widget_bar"
+                    android:tint="#67C23A" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="牛奶"
+                    android:textColor="#1F2D3D"
+                    android:textSize="12dp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:maxLines="1"
+                    android:text="已过期"
+                    android:textColor="#F56C6C"
+                    android:textSize="11dp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:background="@drawable/widget_row_soon"
+                android:gravity="center_vertical"
+                android:minHeight="26dp"
+                android:orientation="horizontal"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp">
+
+                <ImageView
+                    android:layout_width="3dp"
+                    android:layout_height="12dp"
+                    android:contentDescription="@null"
+                    android:scaleType="fitXY"
+                    android:src="@drawable/widget_bar"
+                    android:tint="#E6A23C" />
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="8dp"
+                    android:layout_weight="1"
+                    android:ellipsize="end"
+                    android:maxLines="1"
+                    android:text="面包"
+                    android:textColor="#1F2D3D"
+                    android:textSize="12dp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:maxLines="1"
+                    android:text="今天"
+                    android:textColor="#E6A23C"
+                    android:textSize="11dp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="今天无到期"
+                android:textColor="#8A94A6"
+                android:textSize="11dp"
+                android:visibility="gone" />
+        </LinearLayout>
+
+        <!-- 右：2026 年 11 月，周日起始，29 号今天高亮 -->
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_weight="0.45"
+            android:orientation="vertical">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="horizontal">
+
+                <TextView style="@style/WidgetCalPreviewHead" android:text="日" android:textColor="#E24B4A" />
+                <TextView style="@style/WidgetCalPreviewHead" android:text="一" />
+                <TextView style="@style/WidgetCalPreviewHead" android:text="二" />
+                <TextView style="@style/WidgetCalPreviewHead" android:text="三" />
+                <TextView style="@style/WidgetCalPreviewHead" android:text="四" />
+                <TextView style="@style/WidgetCalPreviewHead" android:text="五" />
+                <TextView style="@style/WidgetCalPreviewHead" android:text="六" android:textColor="#E24B4A" />
+            </LinearLayout>
+
+            <LinearLayout style="@style/WidgetCalPreviewRow">
+                <TextView style="@style/WidgetCalPreviewCell" android:text="1" />
+                <TextView style="@style/WidgetCalPreviewCell" android:text="2" />
+                <TextView style="@style/WidgetCalPreviewCell" android:text="3" />
+                <TextView style="@style/WidgetCalPreviewCell" android:text="4" />
+                <TextView style="@style/WidgetCalPreviewCell" android:text="5" />
+                <TextView style="@style/WidgetCalPreviewCell" android:text="6" />
+                <TextView style="@style/WidgetCalPreviewCell" android:text="7" />
+            </LinearLayout>
+            <LinearLayout style="@style/WidgetCalPreviewRow">
+                <TextView style="@style/WidgetCalPreviewCell" android:text="8" />
+                <TextView style="@style/WidgetCalPreviewCell" android:text="9" />
+                <TextView style="@style/WidgetCalPreviewCell" android:text="10" />
+                <TextView style="@style/WidgetCalPreviewCell" android:text="11" />
+                <TextView style="@style/WidgetCalPreviewCell" android:text="12" />
+                <TextView style="@style/WidgetCalPreviewCell" android:text="13" />
+                <TextView style="@style/WidgetCalPreviewCell" android:text="14" />
+            </LinearLayout>
+            <LinearLayout style="@style/WidgetCalPreviewRow">
+                <TextView style="@style/WidgetCalPreviewCell" android:text="15" />
+                <TextView style="@style/WidgetCalPreviewCell" android:text="16" />
+                <TextView style="@style/WidgetCalPreviewCell" android:text="17" />
+                <TextView style="@style/WidgetCalPreviewCell" android:text="18" />
+                <TextView style="@style/WidgetCalPreviewCell" android:text="19" />
+                <TextView style="@style/WidgetCalPreviewCell" android:text="20" />
+                <TextView style="@style/WidgetCalPreviewCell" android:text="21" />
+            </LinearLayout>
+            <LinearLayout style="@style/WidgetCalPreviewRow">
+                <TextView style="@style/WidgetCalPreviewCell" android:text="22" />
+                <TextView style="@style/WidgetCalPreviewCell" android:text="23" />
+                <TextView style="@style/WidgetCalPreviewCell" android:text="24" />
+                <TextView style="@style/WidgetCalPreviewCell" android:text="25" />
+                <TextView style="@style/WidgetCalPreviewCell" android:text="26" />
+                <TextView style="@style/WidgetCalPreviewCell" android:text="27" />
+                <TextView style="@style/WidgetCalPreviewCell" android:text="28" />
+            </LinearLayout>
+            <LinearLayout style="@style/WidgetCalPreviewRow">
+                <TextView style="@style/WidgetCalPreviewCell" android:text="29" android:background="@drawable/widget_cell_today" android:textColor="#B07010" android:textStyle="bold" />
+                <TextView style="@style/WidgetCalPreviewCell" android:text="30" />
+                <TextView style="@style/WidgetCalPreviewCell" android:text="" />
+                <TextView style="@style/WidgetCalPreviewCell" android:text="" />
+                <TextView style="@style/WidgetCalPreviewCell" android:text="" />
+                <TextView style="@style/WidgetCalPreviewCell" android:text="" />
+                <TextView style="@style/WidgetCalPreviewCell" android:text="" />
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+</LinearLayout>

@@ -100,6 +100,11 @@ dependencies {
     // 那个版本依赖 Google Play 服务、首次需联网下载模型，国产 ROM 多数不可用。
     implementation("com.google.mlkit:text-recognition-chinese:16.0.1")
 
+    // 日历小组件：农历/节气/传统节日/周次节日（母亲节/父亲节）。纯 Java 零传递依赖、MIT。
+    // 2026-11-29 用户定稿不显示法定节假日/调休，HolidayUtil 与年度补录数据已移除，
+    // 无需每年跟国务院通知更新数据。
+    implementation("cn.6tail:lunar:1.7.8")
+
     testImplementation("junit:junit:4.13.2")
     // 单测里用真实的 org.json 实现（Android SDK 里的版本不 support JVM 单测）
     testImplementation("org.json:json:20240303")

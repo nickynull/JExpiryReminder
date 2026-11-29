@@ -136,8 +136,27 @@
                 android:resource="@xml/expiry_widget_large" />
         </receiver>
 
+        <!-- 日历小组件：头部日期+农历，左今日列表右当月日历 -->
+        <receiver
+            android:name=".widget.ExpiryWidgetCalendar"
+            android:exported="true"
+            android:label="@string/widget_calendar_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/expiry_widget_calendar" />
+        </receiver>
+
         <service
             android:name=".widget.ExpiryWidgetService"
+            android:exported="false"
+            android:permission="android.permission.BIND_REMOTEVIEWS" />
+
+        <!-- 日历小组件：左侧今日列表 + 右侧当月日历，一个 Service 按 mode 分流两个工厂 -->
+        <service
+            android:name=".widget.CalendarWidgetService"
             android:exported="false"
             android:permission="android.permission.BIND_REMOTEVIEWS" />
 

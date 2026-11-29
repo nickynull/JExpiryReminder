@@ -5,9 +5,11 @@
     <string name="widget_small_label">到期提醒 2×2</string>
     <string name="widget_medium_label">到期提醒 4×2</string>
     <string name="widget_large_label">到期提醒 4×4</string>
+    <string name="widget_calendar_label">到期日历 4×2</string>
     <string name="widget_small_desc">最紧急的几件</string>
     <string name="widget_medium_desc">一屏总览</string>
     <string name="widget_large_desc">完整清单</string>
+    <string name="widget_calendar_desc">当月日历 + 今日到期与农历节日</string>
 
     <!-- 桌面图标长按快捷方式 -->
     <string name="shortcut_add_short">人工添加物品</string>

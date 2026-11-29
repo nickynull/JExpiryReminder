@@ -19,6 +19,8 @@ import com.jimmy.expiryreminder.core.ExpiryItem
 import com.jimmy.expiryreminder.core.ExpiryStatus
 import com.jimmy.expiryreminder.core.ImageStore
 import org.json.JSONObject
+import java.time.LocalDate
+import java.time.YearMonth
 
 /** 小组件列表的一行数据（只读本地 data.json，不联网、不申请权限）。 */
 data class WidgetItem(
@@ -39,6 +41,23 @@ data class WidgetSnapshot(
     val itemCount: Int,
 )
 
+/** 日历格的一天：到期物品数 + 最紧急状态（角标色用）。 */
+data class CalendarDay(
+    val iso: String,
+    val count: Int,
+    val status: ExpiryStatus,
+    /** 该天最早到期的物品 id，供格点击定位；无物品为 null。 */
+    val firstItemId: String?,
+)
+
+/** 日历小组件的完整快照：左侧可滚动的全部物品列表 + 当月每天的计数桶。 */
+data class CalendarSnapshot(
+    /** 全部未归档物品，按到期排序（与三个列表组件同口径，可滚动）。 */
+    val rows: List<WidgetItem>,
+    /** key = yyyy-MM-dd，覆盖当月每一天（>= 今天的才有计数）。 */
+    val days: Map<String, CalendarDay>,
+)
+
 object WidgetData {
     private const val MAX_ROWS = 60
 
@@ -54,23 +73,31 @@ object WidgetData {
     private const val REPEAT_MAX_ROWS = 12
 
     /**
-     * 解析结果缓存：data.json 的 (mtime, size) 与深浅色都没变时直接复用。
+     * 解析结果缓存：data.json 的 (mtime, size)、深浅色、**当天日期** 都没变时直接复用。
      * RemoteViewsFactory.onDataSetChanged 会在每次列表刷新/滚动时被调用，
      * 不缓存的话每条都要重新解析整份 data.json（几千条时明显卡顿）。
+     * 日期必须进 stamp（2026-11-29 日历组件教训）：跨天时 data.json 没变，
+     * 但农历/节日/今天的列表全变了，缓存不失效就会显示昨天的内容。
      */
     private var cacheStamp: String? = null
-    private var cache: WidgetSnapshot? = null
+    private var cache: RawParsed? = null
+
+    /** data.json 的一次解析结果：未归档物品 + 分类色映射（hex 字符串，供列表与日历两个快照共用）。 */
+    private class RawParsed(
+        val items: List<ExpiryItem>,
+        val colors: Map<String, String>,
+    )
 
     @Synchronized
-    fun load(context: Context): WidgetSnapshot {
+    private fun parse(context: Context): RawParsed {
         val file = ImageStore.dataFile(context)
-        if (!file.exists()) return WidgetSnapshot(emptyList(), 0)
+        if (!file.exists()) return RawParsed(emptyList(), emptyMap())
         val dark = WidgetTheme.isDark(context)
-        val stamp = "${file.lastModified()}|${file.length()}|$dark"
+        val stamp = "${file.lastModified()}|${file.length()}|$dark|${Dates.todayISO()}"
         cache?.let { if (stamp == cacheStamp) return it }
         val root = runCatching { JSONObject(file.readText()) }.getOrNull()
-            ?: return WidgetSnapshot(emptyList(), 0)
-        val arr = root.optJSONArray("items") ?: return WidgetSnapshot(emptyList(), 0)
+            ?: return RawParsed(emptyList(), emptyMap())
+        val arr = root.optJSONArray("items") ?: return RawParsed(emptyList(), emptyMap())
 
         // 分类色条必须和软件内部一致：内置分类颜色 + 用户改色覆盖 + 自定义分类颜色。
         // 不能用到期状态色代替，状态色只用于行底色与剩余天数。
@@ -93,6 +120,34 @@ object WidgetData {
         for (i in 0 until arr.length()) {
             ExpiryItem.fromJson(arr.opt(i))?.let { if (!it.archived) items += it }
         }
+        val parsed = RawParsed(items, categoryColors)
+        cacheStamp = stamp
+        cache = parsed
+        return parsed
+    }
+
+    /** 到期剩余天数 → 状态（与软件内列表口径一致）。 */
+    private fun statusFor(days: Int): ExpiryStatus = when {
+        days == Int.MAX_VALUE -> ExpiryStatus.normal
+        days < 0 -> ExpiryStatus.expired
+        days <= 7 -> ExpiryStatus.soon
+        days <= 30 -> ExpiryStatus.month
+        else -> ExpiryStatus.normal
+    }
+
+    private fun barColorOf(colors: Map<String, String>, category: String?): Int = runCatching {
+        Color.parseColor(colors[category ?: ""] ?: "#909399")
+    }.getOrDefault(Color.GRAY)
+
+    private fun statusColorOf(status: ExpiryStatus, dark: Boolean): Int = runCatching {
+        Color.parseColor(WidgetTheme.statusHex(status, dark))
+    }.getOrDefault(Color.GRAY)
+
+    @Synchronized
+    fun load(context: Context): WidgetSnapshot {
+        val parsed = parse(context)
+        val dark = WidgetTheme.isDark(context)
+        val items = parsed.items
         // 选取：倒计时优先占位，循环任务限量补入（见 REPEAT_MAX_ROWS 注释），
         // 合并后按到期日重排，行序仍按紧迫度展示
         val sorted = items.sortedWith(compareBy({ it.expireAt.ifBlank { "9999-12-31" } }, { it.name }))
@@ -105,34 +160,61 @@ object WidgetData {
         for (item in selected) {
             val days = if (item.expireAt.isBlank()) Int.MAX_VALUE
                 else (runCatching { Dates.daysUntil(item.expireAt) }.getOrNull() ?: Int.MAX_VALUE)
-            val status = when {
-                days == Int.MAX_VALUE -> ExpiryStatus.normal
-                days < 0 -> ExpiryStatus.expired
-                days <= 7 -> ExpiryStatus.soon
-                days <= 30 -> ExpiryStatus.month
-                else -> ExpiryStatus.normal
-            }
+            val status = statusFor(days)
             rows += WidgetItem(
                 id = item.id,
                 name = item.name,
                 daysText = if (item.expireAt.isBlank()) "未设置"
                 else Dates.describeRemaining(item.expireAt),
-                barColor = runCatching {
-                    Color.parseColor(categoryColors[item.category] ?: "#909399")
-                }.getOrDefault(Color.GRAY),
-                statusColor = runCatching {
-                    Color.parseColor(WidgetTheme.statusHex(status, dark))
-                }.getOrDefault(Color.GRAY),
+                barColor = barColorOf(parsed.colors, item.category),
+                statusColor = statusColorOf(status, dark),
                 rowBg = WidgetTheme.rowBg(status, dark),
             )
         }
-        val snapshot = WidgetSnapshot(
+        return WidgetSnapshot(
             rows = rows,
             itemCount = items.size,
         )
-        cacheStamp = stamp
-        cache = snapshot
-        return snapshot
+    }
+
+    /**
+     * 日历快照：当天到期列表 + 当月每天的计数桶（含最紧急状态色与首个物品 id）。
+     * 当月每一天都统计（含今天之前已过期的日期，红色圆标；仅限当月，上月不渲染）。
+     * 归档物品不参与计数。循环任务按数据里的 expireAt 参与计数。
+     */
+    @Synchronized
+    fun loadCalendar(context: Context): CalendarSnapshot {
+        val parsed = parse(context)
+        val today = LocalDate.now()
+
+        // 左侧列表 = 全部未归档物品（与三个列表组件同口径，可滚动查看），不再只显示今天到期。
+        // 2026-11-29 用户定稿：复用 load() 的选取/排序逻辑（倒计时优先 + 循环限量 + 到期日排序），
+        // 行内显示真实剩余天数与状态色，避免另写一套造成口径漂移。
+        val rows = load(context).rows
+
+        val byDay = HashMap<String, MutableList<ExpiryItem>>()
+        for (item in parsed.items) {
+            if (item.expireAt.isBlank() || !Dates.isValidISODate(item.expireAt)) continue
+            // 历史日期也统计（2026-11-29 用户指出 28 号不显示数量）：过期日同样标角标，
+            // 状态按 daysUntil<0 → expired（红色），与列表「已过期 N 天」口径一致
+            byDay.getOrPut(item.expireAt) { ArrayList() }.add(item)
+        }
+
+        val month = YearMonth.from(today)
+        val days = HashMap<String, CalendarDay>()
+        for (d in 1..month.lengthOfMonth()) {
+            val date = month.atDay(d)
+            val iso = date.toString()
+            val hits = byDay[iso] ?: continue
+            val daysUntil = Dates.daysUntil(iso, today) ?: continue
+            days[iso] = CalendarDay(
+                iso = iso,
+                count = hits.size,
+                status = statusFor(daysUntil),
+                firstItemId = hits.minByOrNull { it.name }?.id,
+            )
+        }
+        return CalendarSnapshot(rows = rows, days = days)
     }
 }
 
@@ -294,13 +376,14 @@ abstract class ExpiryWidgetBase : AppWidgetProvider() {
             return w in 1..249
         }
 
-        /** App 数据变化时调用：让三个尺寸的小组件一起刷新。 */
+        /** App 数据变化时调用：让全部尺寸的列表组件与日历组件一起刷新。 */
         fun refreshAll(context: Context) {
             val mgr = AppWidgetManager.getInstance(context)
             for (clazz in listOf(
                 ExpiryWidgetSmall::class.java,
                 ExpiryWidgetMedium::class.java,
                 ExpiryWidgetLarge::class.java,
+                ExpiryWidgetCalendar::class.java,
             )) {
                 val ids = mgr.getAppWidgetIds(ComponentName(context, clazz))
                 if (ids.isEmpty()) continue
