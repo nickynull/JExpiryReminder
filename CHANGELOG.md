@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.6.0](https://github.com/nickynull/JExpiryReminder/compare/v2.5.0...v2.6.0) (2026-11-29)
+
+
+### Features
+
+* **widget:** 新增 4×2 日历小组件（含农历/节气/节日）并适配深色模式 ([2c555b2](https://github.com/nickynull/JExpiryReminder/commit/2c555b22554058677222a2b158c27aea1b449ea4))
+
 ## [2.5.0](https://github.com/nickynull/JExpiryReminder/compare/v2.4.0...v2.5.0) (2026-11-29)
 
 
