@@ -196,7 +196,7 @@ fun TransferScreen(itemIds: List<String>, onBack: () -> Unit) {
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
-                title = { Text("跨设备传输", fontWeight = FontWeight.Bold) },
+                title = { Text("跨设备传输", style = PageTitleStyle) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")

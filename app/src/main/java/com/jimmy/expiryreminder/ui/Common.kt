@@ -63,6 +63,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.TextFieldValue
@@ -514,6 +515,16 @@ internal fun Modifier.contentCard(shape: Shape = RoundedCornerShape(18.dp)): Mod
 @Composable
 internal fun Modifier.frostedPill(shape: Shape): Modifier =
     this.frostedPanel(shape = shape, elevation = 14.dp)
+
+/**
+ * 全站页面级标题统一样式：titleLarge（22sp）+ Bold。
+ *
+ * 2026-11-30 定案：主页 / 归档 / 设置 / 分类管理 / 空间管理 / 跨设备传输 /
+ * 新增编辑物品 / 选择照片 八处共用，避免主页/归档用 headlineMedium（28sp）
+ * 与其余页面字号不一致。TopAppBar 的 title slot 同样显式套用它。
+ */
+internal val PageTitleStyle: TextStyle
+    @Composable get() = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold)
 
 /**
  * 全站分组标题：主色 labelLarge Bold + 细分割线，把长页面切成段。

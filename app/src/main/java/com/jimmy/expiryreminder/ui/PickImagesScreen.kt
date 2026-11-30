@@ -141,8 +141,7 @@ fun PickImagesScreen(
                 Column(Modifier.weight(1f)) {
                     Text(
                         "选择照片",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
+                        style = PageTitleStyle,
                     )
                     Text(
                         "拍包装正面和日期喷码，识别更准",

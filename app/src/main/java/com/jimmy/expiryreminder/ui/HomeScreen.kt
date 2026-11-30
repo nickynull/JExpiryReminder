@@ -817,7 +817,7 @@ fun HomeScreen(
                             Modifier
                                 .fillMaxWidth()
                                 .statusBarsPadding()
-                                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 10.dp),
+                                .padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
                         ) {
                             Row(
                                 Modifier.fillMaxWidth(),
@@ -825,8 +825,7 @@ fun HomeScreen(
                             ) {
                                 Text(
                                     "到期提醒",
-                                    style = MaterialTheme.typography.headlineMedium,
-                                    fontWeight = FontWeight.Bold,
+                                    style = PageTitleStyle,
                                     modifier = Modifier.weight(1f),
                                 )
                                 // 标题块与右侧按钮组之间留固定呼吸位，标题长短都不挤在一起
@@ -2262,7 +2261,7 @@ internal fun ItemRow(
                                 // 张数与缩略图同一行：张数在左、缩略图在右，保证缩略图与上方天数同一右边界
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Text(
-                                        "${item.images.size} 张图",
+                                        "${item.images.size}P",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,

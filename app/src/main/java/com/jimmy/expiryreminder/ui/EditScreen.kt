@@ -585,8 +585,7 @@ fun EditScreen(
                     }
                     Text(
                         if (existing == null) "新增物品" else "编辑物品",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
+                        style = PageTitleStyle,
                         modifier = Modifier.weight(1f),
                     )
                     if (existing != null) {

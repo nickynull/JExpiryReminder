@@ -71,7 +71,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -353,7 +352,7 @@ fun ArchiveScreen(
                     Modifier
                         .fillMaxWidth()
                         .statusBarsPadding()
-                        .padding(start = 4.dp, end = 16.dp, top = 8.dp, bottom = 10.dp),
+                        .padding(start = 4.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
                 ) {
                     if (selectMode) {
                         // 多选头部：与主页同一套（退出 + 已选数 + 全选/取消全选）
@@ -395,8 +394,7 @@ fun ArchiveScreen(
                             }
                             Text(
                                 "归档",
-                                style = MaterialTheme.typography.headlineMedium,
-                                fontWeight = FontWeight.Bold,
+                                style = PageTitleStyle,
                                 modifier = Modifier.weight(1f),
                             )
                             Spacer(Modifier.width(6.dp))
