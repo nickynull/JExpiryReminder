@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -355,11 +356,22 @@ private fun InputBoxShell(
  * `Modifier.shadow` 显式给一组中性阴影色，再单独叠背景层和描边，绕开这个问题。
  *
  * 末尾的 [Modifier.clip] 让水波纹和子内容都收在圆角里，阴影因为 `clip = false` 不被切掉。
+ *
+ * 阴影强度（2026-11-30 用户反馈「保存按钮难和白色卡片区分」后加重）：
+ * elevation 默认 16dp、ambient alpha 11%、spot alpha 24%，比原先 12dp/8%/17% 明显一档；
+ * 磨砂按钮常落在同为白色的内容卡上，白底叠白只剩描边+阴影能分界，太淡会融成一片。
+ * 全站磨砂按钮（圆钮/下拉/胶囊/主按钮）共用这一处，调这里即可整体生效。
+ *
+ * 底色（2026-11-30 终案）：fill 默认 surface 纯白。灰白容器色、蓝色淡染、琥珀品牌底三案都被否
+ * （「非按钮也被改了」「灰色像禁用」「品牌色是橙黄不是蓝」→ 最后「都改回白色磨砂」）。
+ * 全站按钮统一白底磨砂：导航选择类控件直接用本函数，操作按钮（保存/确定/拍照/新增/添加/识别）
+ * 走 [frostedButton]/[frostedPill]（同样白底，仅 elevation 20dp 的主按钮阴影更重）。
+ * 注意：面板上若放与 fill 同色的子元素会消失，新增面板内子元素时注意。
  */
 @Composable
 internal fun Modifier.frostedPanel(
     shape: Shape = RoundedCornerShape(18.dp),
-    elevation: Dp = 12.dp,
+    elevation: Dp = 16.dp,
     fill: Color = MaterialTheme.colorScheme.surface,
     fillAlpha: Float = 0.95f,
     borderColor: Color? = null,
@@ -377,18 +389,18 @@ internal fun Modifier.frostedPanel(
         // 上边界也必须是能看见的细线：之前这里用纯白高光，落在浅色背景上等于没有边界，
         // 按钮顶部完全糊在页面里（用户反馈「按钮上边界无法辨认」）。
         // 整圈都用 outlineVariant，只靠深浅做立体：上浅 → 中深 → 底最深。
-        0f to outline.copy(alpha = 0.62f),
-        0.45f to outline.copy(alpha = 0.82f),
-        1f to outline.copy(alpha = 0.95f),
+        0f to outline.copy(alpha = 0.72f),
+        0.45f to outline.copy(alpha = 0.90f),
+        1f to outline.copy(alpha = 1f),
     )
     return this
         .shadow(
             elevation = elevation,
             shape = shape,
             clip = false,
-            ambientColor = Color(0x14000000),
+            ambientColor = Color(0x1C000000),
             // 主阴影略收、方向明确：面板浮起来的同时底缘不会糊成一片灰
-            spotColor = Color(0x2B000000),
+            spotColor = Color(0x3D000000),
         )
         .background(fill.copy(alpha = fillAlpha), shape)
         .border(borderWidth, edge, shape)
@@ -509,12 +521,30 @@ internal fun Modifier.contentCard(shape: Shape = RoundedCornerShape(18.dp)): Mod
         .clip(shape)
 
 /**
- * 主操作磨砂胶囊：[frostedPanel] 的加重阴影版，编辑页保存栏同款。
- * 同样只适用于页面底色 / 深色底上的页面级主操作；白色面板内部用实心主色按钮。
+ * 操作按钮磨砂底：与导航选择类一样走白色 [frostedPanel]（2026-11-30 用户终案，品牌琥珀底方案已废）。
+ * 只给「操作按钮」用（保存/确定/拍照/新增/添加/识别等），保留 [frostedPill] 作为主操作的加重阴影版。
+ * elevation 默认 16dp 与全站磨砂一致；文字/图标按原样用主色或 onSurface（见各调用点）。
+ */
+@Composable
+internal fun Modifier.frostedButton(
+    shape: Shape = RoundedCornerShape(18.dp),
+    elevation: Dp = 16.dp,
+    borderColor: Color? = null,
+): Modifier = frostedPanel(
+    shape = shape,
+    elevation = elevation,
+    borderColor = borderColor,
+)
+
+/**
+ * 主操作磨砂胶囊：[frostedButton] 的加重阴影版（elevation 20dp），编辑页保存栏同款。
  */
 @Composable
 internal fun Modifier.frostedPill(shape: Shape): Modifier =
-    this.frostedPanel(shape = shape, elevation = 14.dp)
+    this.frostedPanel(
+        shape = shape,
+        elevation = 20.dp,
+    )
 
 /**
  * 全站页面级标题统一样式：titleLarge（22sp）+ Bold。
@@ -615,6 +645,7 @@ private const val TickAmplitude = 70
 /**
  * 主页搜索框同款磨砂胶囊输入框：无白底描边框，输入直接嵌在胶囊里。
  * 分类/空间管理页的「新增」行用它 + [FrostedCircleButton]（2026-11-25）。
+ * 2026-11-30 起高度与主页底部栏/分类行统一 46dp（原 56dp → 40dp → 46dp），圆角 23dp。
  * [isError] 时文字与占位符转红；inline 错误红字由调用方放在胶囊行下面。
  */
 @Composable
@@ -627,13 +658,14 @@ internal fun PillInput(
 ) {
     Box(
         modifier
-            .height(56.dp)
-            .frostedPanel(RoundedCornerShape(28.dp)),
+            // 必须固定高度：外层 Column 给的是不限高约束，heightIn(min) 会让胶囊撑满整屏
+            .height(46.dp)
+            .frostedPanel(RoundedCornerShape(23.dp)),
     ) {
         Row(
             Modifier
                 .fillMaxSize()
-                .padding(start = 18.dp, end = 6.dp),
+                .padding(start = 12.dp, end = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
@@ -669,7 +701,7 @@ internal fun PillInput(
                 // 与主页搜索框同款清空小叉
                 IconButton(
                     onClick = { onValueChange("") },
-                    modifier = Modifier.size(32.dp),
+                    modifier = Modifier.size(28.dp),
                 ) {
                     Icon(
                         Icons.Filled.Close,
@@ -698,7 +730,7 @@ internal fun FrostedCircleButton(
         Modifier
             .size(size)
             .semantics { contentDescription = description }
-            .frostedPanel(shape = CircleShape, elevation = 12.dp)
+            .frostedButton(shape = CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) { content() }

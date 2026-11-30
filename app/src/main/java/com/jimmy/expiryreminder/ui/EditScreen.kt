@@ -1328,9 +1328,9 @@ fun EditScreen(
                     .align(Alignment.BottomCenter)
                     .fillMaxWidth()
                     .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 8.dp)
-                    .height(52.dp)
-                    .frostedPill(RoundedCornerShape(26.dp))
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .height(46.dp)
+                    .frostedPill(RoundedCornerShape(23.dp))
                     .clickable { save() },
                 contentAlignment = Alignment.Center,
             ) {

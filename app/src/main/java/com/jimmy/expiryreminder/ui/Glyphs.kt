@@ -53,3 +53,50 @@ fun CameraGlyph(
         )
     }
 }
+
+/**
+ * 归档图标（抽屉式纸箱）。
+ *
+ * `material-icons-core` 没有 Archive，补 `material-icons-extended` 会显著增大 APK，
+ * 因此与 [CameraGlyph] 一样直接画：上盖 + 中间提手 + 箱体 + 箱面竖槽。
+ *
+ * @param holeColor 提手与竖槽的挖空色，传容器底色。
+ */
+@Composable
+fun ArchiveGlyph(
+    color: Color,
+    holeColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier) {
+        val s = size.minDimension
+        // 上盖
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(s * 0.08f, s * 0.12f),
+            size = Size(s * 0.84f, s * 0.20f),
+            cornerRadius = CornerRadius(s * 0.06f),
+        )
+        // 提手（挖空）
+        drawRoundRect(
+            color = holeColor,
+            topLeft = Offset(s * 0.38f, s * 0.20f),
+            size = Size(s * 0.24f, s * 0.07f),
+            cornerRadius = CornerRadius(s * 0.02f),
+        )
+        // 箱体
+        drawRoundRect(
+            color = color,
+            topLeft = Offset(s * 0.13f, s * 0.36f),
+            size = Size(s * 0.74f, s * 0.52f),
+            cornerRadius = CornerRadius(s * 0.08f),
+        )
+        // 箱面竖槽（挖空）
+        drawRoundRect(
+            color = holeColor,
+            topLeft = Offset(s * 0.475f, s * 0.47f),
+            size = Size(s * 0.05f, s * 0.30f),
+            cornerRadius = CornerRadius(s * 0.025f),
+        )
+    }
+}

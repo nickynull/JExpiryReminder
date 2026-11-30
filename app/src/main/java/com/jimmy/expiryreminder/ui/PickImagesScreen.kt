@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -198,6 +199,8 @@ fun PickImagesScreen(
         Column(
             Modifier
                 .fillMaxWidth()
+                // 与主页底部浮动栏同口径：抬到手势横条之上，底部留 12dp
+                .navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 12.dp),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -206,8 +209,8 @@ fun PickImagesScreen(
                 Box(
                     Modifier
                         .weight(1f)
-                        .height(44.dp)
-                        .frostedPanel(RoundedCornerShape(22.dp))
+                        .height(46.dp)
+                        .frostedButton(RoundedCornerShape(23.dp))
                         .alpha(if (full) 0.45f else 1f)
                         .clickable(enabled = !full) { launchCamera() },
                     contentAlignment = Alignment.Center,
@@ -222,8 +225,8 @@ fun PickImagesScreen(
                 Box(
                     Modifier
                         .weight(1f)
-                        .height(44.dp)
-                        .frostedPanel(RoundedCornerShape(22.dp))
+                        .height(46.dp)
+                        .frostedButton(RoundedCornerShape(23.dp))
                         .alpha(if (full) 0.45f else 1f)
                         .clickable(enabled = !full) {
                             pickMultiple.launch(
@@ -246,8 +249,8 @@ fun PickImagesScreen(
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .height(50.dp)
-                    .frostedPill(RoundedCornerShape(25.dp))
+                    .height(46.dp)
+                    .frostedPill(RoundedCornerShape(23.dp))
                     .alpha(if (uris.isNotEmpty()) 1f else 0.45f)
                     .clickable(enabled = uris.isNotEmpty()) { onConfirm(uris.toList()) },
                 contentAlignment = Alignment.Center,

@@ -1073,7 +1073,7 @@ private fun SpacePickDialog(onPick: (String) -> Unit, onDismiss: () -> Unit) {
                         onClick = { createAndSelect() },
                         enabled = newLabel.isNotBlank() && !creating,
                         shape = MaterialTheme.shapes.small,
-                        modifier = Modifier.height(44.dp),
+                        modifier = Modifier.height(46.dp),
                     ) { Text("新建") }
                 }
             }

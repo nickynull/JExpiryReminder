@@ -221,16 +221,16 @@ fun CategoryScreen(onBack: () -> Unit) {
                     modifier = Modifier.weight(1f),
                 )
                 FrostedCircleButton(
-                    size = 56.dp,
+                    size = 46.dp,
                     description = "添加分类",
                     onClick = ::submitNew,
                 ) {
-                    // 与主页「新增」同款：+ 号用主色；空名点击交给 inline 红字反馈
+                    // 与主页「新增」同款：白底磨砂 + 主色 + 号；空名点击交给 inline 红字反馈
                     Icon(
                         Icons.Filled.Add,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(28.dp),
+                        modifier = Modifier.size(22.dp),
                     )
                 }
             }
@@ -240,7 +240,7 @@ fun CategoryScreen(onBack: () -> Unit) {
                     msg,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.padding(start = 18.dp, top = 4.dp),
+                    modifier = Modifier.padding(start = 12.dp, top = 4.dp),
                 )
             }
         }

@@ -77,6 +77,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -84,6 +85,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
@@ -126,6 +128,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineHeightStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -833,12 +836,12 @@ fun HomeScreen(
                                 // 空间切换：当前空间名 + 下拉（同时是空间管理的入口）。
                                 // 与分类行三颗按钮同款毛玻璃：同一屏里只保留一种按钮语言。
                                 Box {
-                                    Box(
-                                        Modifier
-                                            .height(40.dp)
-                                            .frostedPanel()
-                                            .clickable { spaceMenuOpen = true },
-                                    ) {
+                                        Box(
+                                            Modifier
+                                                .height(46.dp)
+                                                .frostedPanel()
+                                                .clickable { spaceMenuOpen = true },
+                                        ) {
                                         Row(
                                             Modifier
                                                 .fillMaxHeight()
@@ -959,32 +962,27 @@ fun HomeScreen(
                                         )
                                     }
                                 }
-                                // 归档入口：在「全部空间」右边，同款磨砂浮起（40dp 高）
+                                // 归档入口：在「全部空间」右边，与设置钮同款 46dp 磨砂圆钮 + 归档图标
                                 Spacer(Modifier.width(6.dp))
                                 Box(
                                     Modifier
-                                        .height(40.dp)
-                                        .frostedPanel()
-                                        .clickable(onClick = onArchive),
+                                        .size(46.dp)
+                                        .frostedPanel(shape = CircleShape)
+                                        .clickable(onClick = onArchive)
+                                        .semantics { contentDescription = "归档" },
+                                    contentAlignment = Alignment.Center,
                                 ) {
-                                    Row(
-                                        Modifier
-                                            .fillMaxHeight()
-                                            .padding(horizontal = 7.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Text(
-                                            "归档",
-                                            style = MaterialTheme.typography.bodyMedium,
-                                            maxLines = 1,
-                                        )
-                                    }
+                                    ArchiveGlyph(
+                                        color = MaterialTheme.colorScheme.primary,
+                                        holeColor = MaterialTheme.colorScheme.surface,
+                                        modifier = Modifier.size(22.dp),
+                                    )
                                 }
                                 // 与设置圆钮之间留 6dp
                                 Spacer(Modifier.width(6.dp))
                                 Box(
                                     Modifier
-                                        .size(40.dp)
+                                        .size(46.dp)
                                         .frostedPanel(shape = CircleShape)
                                         .clickable(onClick = onSettings),
                                     contentAlignment = Alignment.Center,
@@ -1062,13 +1060,16 @@ fun HomeScreen(
                         Box(
                             Modifier
                                 .fillMaxWidth()
+                                // 与行内其它按钮统一 46dp（原内容撑出来只有 36dp）
+                                .height(46.dp)
                                 .frostedPanel()
                                 .clickable { categoryMenuOpen = true },
                         ) {
                             Row(
                                 Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 10.dp, vertical = 10.dp),
+                                    .fillMaxHeight()
+                                    .padding(horizontal = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 // 容器宽度定死，这里换文字不会引起布局跳动；
@@ -1158,11 +1159,12 @@ fun HomeScreen(
                     // 分类管理（独立页面）：与搜索框同一套磨砂浮起效果
                     Box(
                         Modifier
+                            .height(46.dp)
                             .frostedPanel()
                             .clickable(onClick = onCategories),
                     ) {
                         Row(
-                            Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                            Modifier.fillMaxHeight().padding(horizontal = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
@@ -1179,6 +1181,7 @@ fun HomeScreen(
                     else MaterialTheme.colorScheme.primary
                     Box(
                         Modifier
+                            .height(46.dp)
                             .frostedPanel(
                                 // 多选态用红色描边提示「再点一次退出」；平时走默认立体渐变边
                                 borderColor = if (selectMode) MaterialTheme.colorScheme.error else null,
@@ -1193,7 +1196,7 @@ fun HomeScreen(
                             },
                     ) {
                         Row(
-                            Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                            Modifier.fillMaxHeight().padding(horizontal = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
@@ -1416,7 +1419,7 @@ private fun countOf(
  * 未选中 surfaceContainerHigh 灰底 + onSurfaceVariant 字。
  * 原方案是标题 bodyMedium(14sp) 紧跟 labelMedium(12sp) 裸数字，用户反馈「标题字太小」：
  * 数字以小字号紧跟标题会把标题的视觉尺寸一起拖小，所以字号和数字形态要一起改。
- * 徽章高度固定 20dp，不与标题行高（24sp）抢高度，整条高 48dp。
+ * 徽章高度固定 20dp，不与标题行高（24sp）抢高度；整条高 46dp，与下方分类行同高（2026-11-30 定案）。
  */
 @Composable
 private fun ListModeSwitcher(
@@ -1429,9 +1432,13 @@ private fun ListModeSwitcher(
     Row(
         modifier
             .fillMaxWidth()
+            // 与分类行按钮同高：分类行里空间切换/归档按钮都是 46dp，这里对齐避免两行高矮不一。
+            // 用 heightIn(min) 而非 height：设置页字体放大到 1.3 倍时标题行高会超过 46dp，硬定高会裁字
+            .heightIn(min = 46.dp)
             .frostedPanel()
             .padding(3.dp),
         horizontalArrangement = Arrangement.spacedBy(2.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         val tabs = listOf(
             Triple(HomeFilterState.MODE_COUNTDOWN, "倒计时", countdownCount),
@@ -1448,7 +1455,8 @@ private fun ListModeSwitcher(
                         else Color.Transparent,
                     )
                     .clickable { onChange(modeKey) }
-                    .padding(vertical = 12.dp),
+                    // 46 - 外圈 3dp×2 = 40dp 可用；标题行高 24dp，上下各留 8dp 正好撑满
+                    .padding(vertical = 8.dp),
                 horizontalArrangement = Arrangement.Center,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
@@ -1493,8 +1501,8 @@ private fun ListModeSwitcher(
 /**
  * 底部浮动操作区：搜索胶囊 + 独立拍照圆钮 + 绿色新增圆钮。
  *
- * 三者各自成块浮在内容之上（不共用一条底板），高度统一 56dp、间距统一 10dp，
- * 固定吸底不随列表滚动；搜索占满左侧剩余宽度，拍照夹在中间。
+ * 三者各自成块浮在内容之上（不共用一条底板），高度统一 46dp（2026-11-30 定案，
+ * 与分类行/切换栏同高）、间距统一 10dp，固定吸底不随列表滚动；搜索占满左侧剩余宽度，拍照夹在中间。
  * 整条背后压一层「透明 → 背景色」的渐隐，列表滚到底时自然化开，不会撞到按钮上。
  * 键盘弹出时被顶到键盘上方，边输边看结果。
  *
@@ -1568,8 +1576,9 @@ private fun HomeFloatingBar(
             Box(
                 Modifier
                     .weight(1f)
-                    .height(56.dp)
-                    .frostedPanel(RoundedCornerShape(28.dp))
+                    // 必须固定高度：外层 Box 给的是不限高约束，heightIn(min) 会让胶囊撑满整屏
+                    .height(46.dp)
+                    .frostedPanel(RoundedCornerShape(23.dp))
                     .clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
@@ -1658,8 +1667,8 @@ private fun HomeFloatingBar(
                 Row(
                     Modifier
                         .fillMaxSize()
-                        // 图标占位收窄：左侧 14dp、图标 17dp、与文字间距 7dp，把宽度留给提示文案
-                        .padding(start = 14.dp, end = 6.dp),
+                        // 图标占位收窄：左侧 12dp、图标 17dp、与文字间距 6dp，把宽度留给提示文案
+                        .padding(start = 12.dp, end = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
@@ -1668,7 +1677,7 @@ private fun HomeFloatingBar(
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.size(17.dp),
                     )
-                    Spacer(Modifier.width(7.dp))
+                    Spacer(Modifier.width(6.dp))
                     Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
                         if (keyword.isEmpty()) {
                             Text(
@@ -1700,7 +1709,7 @@ private fun HomeFloatingBar(
                     if (keyword.isNotEmpty()) {
                         IconButton(
                             onClick = { onKeywordChange("") },
-                            modifier = Modifier.size(32.dp),
+                            modifier = Modifier.size(28.dp),
                         ) {
                             Icon(
                                 Icons.Filled.Close,
@@ -1714,19 +1723,19 @@ private fun HomeFloatingBar(
             }
             // 拍照：从搜索框里独立出来的浮动圆钮，夹在搜索和新增中间
             FrostedCircleButton(
-                size = 56.dp,
+                size = 46.dp,
                 description = "拍照识别",
                 onClick = onOcr,
             ) {
                 CameraGlyph(
                     color = MaterialTheme.colorScheme.primary,
                     holeColor = MaterialTheme.colorScheme.surface,
-                    modifier = Modifier.size(24.dp),
+                    modifier = Modifier.size(20.dp),
                 )
             }
-            // 新增：与搜索框同一套磨砂浮起效果，+ 号用主色保持主操作辨识度
+            // 新增：白底磨砂 + 主色 + 号
             FrostedCircleButton(
-                size = 56.dp,
+                size = 46.dp,
                 description = "新增",
                 onClick = onAdd,
             ) {
@@ -1734,7 +1743,7 @@ private fun HomeFloatingBar(
                     Icons.Filled.Add,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(28.dp),
+                    modifier = Modifier.size(22.dp),
                 )
             }
         }
@@ -2170,7 +2179,8 @@ internal fun ItemRow(
                                         ShelfLifeUnit.month -> "月"
                                         ShelfLifeUnit.year -> "年"
                                     }
-                                    add("循环 · 每${item.shelfLife}${cycleUnit}")
+                                    // 周期「每N天/月」本身已表明是循环任务，「循环」二字不再重复（2026-11-30）
+                                    add("每${item.shelfLife}${cycleUnit}")
                                 }
                                 if (item.expireAt.isNotEmpty()) add(item.expireAt)
                             }
@@ -2218,43 +2228,34 @@ internal fun ItemRow(
                             }
                         }
                     } else if (item.expireAt.isNotEmpty() || item.images.isNotEmpty()) {
-                        // 右列（自上而下）：剩余天数 → 「张数 + 缩略图」同一行
+                        // 右列（自上而下）：剩余天数 → 「张数 + 缩略图」同一行 → 循环任务「完成本次」
+                        // 「完成本次」固定放在右下列的最后一项：无论有无缩略图都在右下方，
+                        // 不改变右列原有自然高度与垂直居中，普通倒计时物品布局不受影响（2026-11-30 定案）
+                        // M3 可点击 Surface 会强制 48dp 最小触摸盒（内容在其中居中，上下各多出
+                        // ~15dp 不可见空白），导致右列间距虚胖。这里局部取消该强制，让布局尺寸
+                        // 回归内容本身，间距完全由下方 Spacer 控制（触摸面积缩小为可视面积，可接受）
+                        CompositionLocalProvider(
+                            LocalMinimumInteractiveComponentSize provides 0.dp,
+                        ) {
                         Column(
                             Modifier.padding(start = 8.dp),
                             horizontalAlignment = Alignment.End,
                         ) {
                             if (item.expireAt.isNotEmpty()) {
+                                // 行高收紧并裁掉首尾余量：文字盒边界贴近可见字形，
+                                // 保证右列「天数 → 缩略图 → 完成本次」三段视觉间距一致（ Spacer 均为 4dp）
                                 Text(
                                     Dates.describeRemaining(item.expireAt),
-                                    style = MaterialTheme.typography.bodyMedium,
+                                    style = MaterialTheme.typography.bodyMedium.copy(
+                                        lineHeight = 16.sp,
+                                        lineHeightStyle = LineHeightStyle(
+                                            alignment = LineHeightStyle.Alignment.Center,
+                                            trim = LineHeightStyle.Trim.Both,
+                                        ),
+                                    ),
                                     fontWeight = FontWeight.SemiBold,
                                     color = hexColor(status.color),
                                 )
-                            }
-                            if (item.repeatEnabled && !selectMode && !archivedMode) {
-                                Spacer(Modifier.height(4.dp))
-                                Surface(
-                                    onClick = onCompleteCycle,
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
-                                ) {
-                                    Row(
-                                        Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        Icon(
-                                            Icons.Filled.Check, contentDescription = null,
-                                            tint = MaterialTheme.colorScheme.primary,
-                                            modifier = Modifier.size(12.dp),
-                                        )
-                                        Spacer(Modifier.width(2.dp))
-                                        Text(
-                                            "完成本次",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.primary,
-                                        )
-                                    }
-                                }
                             }
                             if (item.images.isNotEmpty()) {
                                 Spacer(Modifier.height(4.dp))
@@ -2289,6 +2290,34 @@ internal fun ItemRow(
                                     }
                                 }
                             }
+                            if (item.repeatEnabled && !selectMode && !archivedMode) {
+                                Spacer(Modifier.height(4.dp))
+                                Surface(
+                                    onClick = onCompleteCycle,
+                                    shape = RoundedCornerShape(8.dp),
+                                    // 底色 = success 绿（ExpiryStatus.normal 同源），文字/图标反白（2026-11-30）
+                                    color = hexColor(ExpiryStatus.normal.color),
+                                ) {
+                                    Row(
+                                        Modifier.padding(horizontal = 6.dp, vertical = 1.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Icon(
+                                            Icons.Filled.Check, contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(14.dp),
+                                        )
+                                        Spacer(Modifier.width(2.dp))
+                                        Text(
+                                            "完成本次",
+                                            // 字号与右列剩余天数（bodyMedium）一致（2026-11-30）
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            color = Color.White,
+                                        )
+                                    }
+                                }
+                            }
+                        }
                         }
                     }
                 }

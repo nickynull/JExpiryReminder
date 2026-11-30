@@ -300,8 +300,8 @@ fun CropOcrOverlay(
                                 Box(
                                     Modifier
                                         .fillMaxWidth()
-                                        .height(42.dp)
-                                        .frostedPill(RoundedCornerShape(21.dp))
+                                        .height(46.dp)
+                                        .frostedPill(RoundedCornerShape(23.dp))
                                         .clickable {
                                             onPickNote(res.rawLines.joinToString("\n"))
                                             onDismiss()

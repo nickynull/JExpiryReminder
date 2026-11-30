@@ -402,7 +402,7 @@ fun ArchiveScreen(
                             Box {
                                 Box(
                                     Modifier
-                                        .height(40.dp)
+                                        .height(46.dp)
                                         .frostedPanel()
                                         .clickable { spaceMenuOpen = true },
                                 ) {
@@ -533,13 +533,16 @@ fun ArchiveScreen(
                         Box(
                             Modifier
                                 .fillMaxWidth()
+                                // 与行内其它按钮统一 40dp（原内容撑出来只有 36dp）
+                                .height(46.dp)
                                 .frostedPanel()
                                 .clickable { categoryMenuOpen = true },
                         ) {
                             Row(
                                 Modifier
                                     .fillMaxWidth()
-                                    .padding(horizontal = 10.dp, vertical = 10.dp),
+                                    .fillMaxHeight()
+                                    .padding(horizontal = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 AnimatedContent(
@@ -626,6 +629,7 @@ fun ArchiveScreen(
                     Spacer(Modifier.width(8.dp))
                     Box(
                         Modifier
+                            .height(46.dp)
                             .frostedPanel(
                                 // 多选态用红色描边提示「再点一次退出」；平时走默认立体渐变边
                                 borderColor = if (selectMode) MaterialTheme.colorScheme.error else null,
@@ -640,7 +644,7 @@ fun ArchiveScreen(
                             },
                     ) {
                         Row(
-                            Modifier.padding(horizontal = 10.dp, vertical = 10.dp),
+                            Modifier.fillMaxHeight().padding(horizontal = 10.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
