@@ -53,6 +53,20 @@
             </LinearLayout>
         </LinearLayout>
 
+        <!-- 显示模式切换钮（字样=当前模式，与真卡 widget_calendar.xml 同款） -->
+        <TextView
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/widget_cam_bg_light"
+            android:contentDescription="@null"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:text="天"
+            android:textColor="#FFFFFF"
+            android:textSize="10dp"
+            android:textStyle="bold" />
+
         <ImageView
             android:layout_width="22dp"
             android:layout_height="22dp"

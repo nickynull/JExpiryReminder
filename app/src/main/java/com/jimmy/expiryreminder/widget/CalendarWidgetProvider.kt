@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.util.TypedValue
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 import com.jimmy.expiryreminder.MainActivity
@@ -68,6 +69,14 @@ class ExpiryWidgetCalendar : AppWidgetProvider() {
             val ids = intent.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS)
                 ?: mgr.getAppWidgetIds(ComponentName(context, this::class.java))
             for (id in ids) updateOne(context, mgr, id)
+        } else if (intent.action == ACTION_TOGGLE_DATE_MODE) {
+            // 切换钮：翻转全局显示模式（倒计时↔日期）后刷新所有实例。
+            // updateOne = updateAppWidget（静态格+按钮字样）+ notifyAppWidgetViewDataChanged
+            // （列表重绑）；Factory 签名含模式，重绑后还会走 pushViews 直推兜底。
+            WidgetPrefs.toggleCalendarShowDate(context)
+            val mgr = AppWidgetManager.getInstance(context)
+            val ids = mgr.getAppWidgetIds(ComponentName(context, this::class.java))
+            for (id in ids) updateOne(context, mgr, id)
         }
     }
 
@@ -112,6 +121,13 @@ class ExpiryWidgetCalendar : AppWidgetProvider() {
         views.setOnClickPendingIntent(R.id.widget_cal_header, mainPendingIntent(context))
         views.setInt(R.id.widget_cal_camera, "setBackgroundResource", WidgetTheme.camBg(dark))
         views.setInt(R.id.widget_cal_camera, "setColorFilter", WidgetTheme.camIcon(dark))
+        // 显示模式切换钮：字样 = 当前模式（天=倒计时 / 日=日期）；
+        // 与相机/加号完全同款：实心品牌黄底（#FFC107，两主题同色）+ 白字
+        val showDate = WidgetPrefs.calendarShowDate(context)
+        views.setOnClickPendingIntent(R.id.widget_cal_mode, toggleDateModePendingIntent(context))
+        views.setTextViewText(R.id.widget_cal_mode, if (showDate) "日" else "天")
+        views.setInt(R.id.widget_cal_mode, "setBackgroundResource", WidgetTheme.camBg(dark))
+        views.setTextColor(R.id.widget_cal_mode, WidgetTheme.camIcon(dark))
         // 卡片底色跟随深浅色主题
         views.setInt(R.id.widget_cal_scrim, "setBackgroundColor", palette.card)
         views.setTextViewText(R.id.widget_cal_empty, "今天无到期")
@@ -263,8 +279,21 @@ class ExpiryWidgetCalendar : AppWidgetProvider() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
+    /** 点模式切换钮：发广播给本 Provider 翻转全局显示模式（request code 独立）。 */
+    private fun toggleDateModePendingIntent(context: Context): PendingIntent =
+        PendingIntent.getBroadcast(
+            context, 7007,
+            Intent(context, ExpiryWidgetCalendar::class.java)
+                .setAction(ACTION_TOGGLE_DATE_MODE),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
     companion object {
         const val ACTION_REFRESH = "com.jimmy.expiryreminder.action.CALENDAR_WIDGET_REFRESH"
+
+        /** 切换钮广播：翻转左侧列表「倒计时↔到期日期」显示模式（全局）。 */
+        const val ACTION_TOGGLE_DATE_MODE =
+            "com.jimmy.expiryreminder.action.CALENDAR_TOGGLE_DATE_MODE"
 
         /** 星期中文（DayOfWeek 周一=1 … 周日=7） */
         private val WEEKDAY_CN = arrayOf("", "一", "二", "三", "四", "五", "六", "日")
@@ -323,15 +352,21 @@ class CalendarWidgetService : RemoteViewsService() {
 
         private var rows: List<WidgetItem> = emptyList()
         private var lastDaysSig: String? = null
+        /** 当前显示模式：false = 剩余倒计时（默认），true = 到期具体日期。 */
+        private var showDate = false
 
         override fun onCreate() = Unit
 
         override fun onDataSetChanged() {
             val snapshot = WidgetData.loadCalendar(context)
             rows = snapshot.rows
+            showDate = WidgetPrefs.calendarShowDate(context)
+            val dark = WidgetTheme.isDark(context)
             // 列表重绑是实测可用的刷新路径（见 pushViews 注释）：这里顺手把右侧
-            // 静态日历格直接推一遍，圆标与列表同源刷新。签名去重避免无谓重复推送。
-            val sig = snapshot.days.entries
+            // 静态日历格直接推一遍，圆标与列表同源刷新。签名含显示模式与深浅色：
+            // 切模式/切主题后即使数据未变，也会触发一次直推，按钮字样/列表文字/
+            // 卡片底色同步换（2026-11-30 教训：签名不含主题时切深浅色静态格不刷）。
+            val sig = showDate.toString() + "|" + dark + "|" + snapshot.days.entries
                 .joinToString(",") { "${it.key}:${it.value.count}:${it.value.status}" }
             if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID && sig != lastDaysSig) {
                 lastDaysSig = sig
@@ -351,7 +386,14 @@ class CalendarWidgetService : RemoteViewsService() {
             val palette = WidgetTheme.palette(WidgetTheme.isDark(context))
             rv.setTextViewText(R.id.widget_item_name, item.name)
             rv.setTextColor(R.id.widget_item_name, palette.name)
-            rv.setTextViewText(R.id.widget_item_days, item.daysText)
+            // 右侧文字两种模式统一 10dp（2026-11-30 用户定案），保证最长
+            // 「12月31日」完整显示，放不下时物品名先被 ellipsize 截断；
+            // 倒计时文本「已过期N天」更长，10dp 下同样完整（其余组件仍是 12dp 不受影响）
+            rv.setTextViewText(
+                R.id.widget_item_days,
+                if (showDate) item.dateText else item.daysText,
+            )
+            rv.setTextViewTextSize(R.id.widget_item_days, TypedValue.COMPLEX_UNIT_DIP, 10f)
             rv.setTextColor(R.id.widget_item_days, item.statusColor)
             rv.setInt(R.id.widget_item_bar, "setColorFilter", item.barColor)
             rv.setInt(R.id.widget_item_root, "setBackgroundResource", item.rowBg)

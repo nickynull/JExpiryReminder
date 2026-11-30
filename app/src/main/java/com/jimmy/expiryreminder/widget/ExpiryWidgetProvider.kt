@@ -27,6 +27,8 @@ data class WidgetItem(
     val id: String,
     val name: String,
     val daysText: String,
+    /** 到期日期文本（「12月3日」），日历组件的日期模式用；其他组件不读这个字段。 */
+    val dateText: String,
     /** 左侧色条：分类色，与软件内列表卡片的色条同一个来源。 */
     val barColor: Int,
     /** 剩余天数字：到期状态色。 */
@@ -166,6 +168,10 @@ object WidgetData {
                 name = item.name,
                 daysText = if (item.expireAt.isBlank()) "未设置"
                 else Dates.describeRemaining(item.expireAt),
+                dateText = if (item.expireAt.isBlank()) "未设置"
+                else runCatching {
+                    LocalDate.parse(item.expireAt).format(java.time.format.DateTimeFormatter.ofPattern("M月d日"))
+                }.getOrDefault(item.expireAt),
                 barColor = barColorOf(parsed.colors, item.category),
                 statusColor = statusColorOf(status, dark),
                 rowBg = WidgetTheme.rowBg(status, dark),

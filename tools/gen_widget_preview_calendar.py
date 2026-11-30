@@ -64,11 +64,17 @@ def main():
     date_w = draw.textlength("11月29日", font=font(14, True))
     text(draw, (x0 + date_w + 5 * SCALE, header_y + 2 * SCALE), "丙午马年十月廿五", 11, MUTED)
 
-    # 右侧圆钮：相机 + 加号（同真实卡片 22dp）
+    # 右侧圆钮：显示模式切换（天/日）+ 相机 + 加号（同真实卡片 22dp）
     btn = 22 * SCALE
     add_cx = x0 + content_w - btn // 2
     add_cy = header_y + 12 * SCALE
     cam_cx = add_cx - btn - 6 * SCALE
+    mode_cx = cam_cx - btn - 6 * SCALE
+    # 模式切换钮：实心品牌黄底 + 白字「天」（= 当前显示倒计时，与相机/加号同款）
+    draw.ellipse((mode_cx - btn // 2, add_cy - btn // 2,
+                  mode_cx + btn // 2, add_cy + btn // 2), fill=(255, 193, 7, 255))
+    draw.text((mode_cx, add_cy - 1 * SCALE), "天", font=font(10, True),
+              fill=(255, 255, 255, 255), anchor="mm")
     draw.ellipse((add_cx - btn // 2, add_cy - btn // 2,
                   add_cx + btn // 2, add_cy + btn // 2), fill=(255, 193, 7, 255))
     draw.text((add_cx, add_cy - 1 * SCALE), "+", font=font(14, True),

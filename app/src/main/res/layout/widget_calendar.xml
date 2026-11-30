@@ -38,7 +38,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_gravity="start|center_vertical"
-                android:layout_marginEnd="60dp"
+                android:layout_marginEnd="88dp"
                 android:orientation="vertical">
 
                 <LinearLayout
@@ -77,6 +77,22 @@
                 android:layout_gravity="end|center_vertical"
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
+
+                <!-- 显示模式切换钮：字样「天/日」= 当前模式（点一下全局切换）；
+                     背景复用相机键主题化圆形底，字色由 Provider 按深浅色赋值 -->
+                <TextView
+                    android:id="@+id/widget_cal_mode"
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:layout_marginEnd="6dp"
+                    android:background="@drawable/widget_cam_bg_light"
+                    android:contentDescription="切换倒计时/日期显示"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:text="天"
+                    android:textColor="#FFFFFF"
+                    android:textSize="10dp"
+                    android:textStyle="bold" />
 
                 <ImageView
                     android:id="@+id/widget_cal_camera"

@@ -85,6 +85,7 @@ import com.jimmy.expiryreminder.core.ExpiryStore
 import com.jimmy.expiryreminder.core.SettingsStore
 import com.jimmy.expiryreminder.core.StatCard
 import com.jimmy.expiryreminder.widget.ExpiryWidgetBase
+import com.jimmy.expiryreminder.widget.ExpiryWidgetCalendar
 import com.jimmy.expiryreminder.notify.ReminderService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -377,7 +378,10 @@ fun SettingsScreen(onBack: () -> Unit, onTransfer: () -> Unit) {
                                 selected = themeMode == mode,
                                 onClick = {
                                     settings.update(context, themeMode = mode)
+                                    // 两类组件都要刷：日历卡片不归 ExpiryWidgetBase 管，
+                                    // 漏了会出现「切深色后日历卡还是白底」（2026-11-30）
                                     ExpiryWidgetBase.refreshAll(context)
+                                    ExpiryWidgetCalendar.refreshAll(context)
                                 },
                                 role = Role.RadioButton,
                             )
@@ -410,6 +414,7 @@ fun SettingsScreen(onBack: () -> Unit, onTransfer: () -> Unit) {
                 trailingContent = {
                     TextButton(onClick = {
                         ExpiryWidgetBase.refreshAll(context)
+                        ExpiryWidgetCalendar.refreshAll(context)
                         scope.launch { snackbar.showSnackbar("桌面小组件已刷新") }
                     }) { Text("刷新") }
                 },
