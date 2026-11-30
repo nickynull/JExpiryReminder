@@ -7,7 +7,10 @@ import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import com.jimmy.expiryreminder.core.isHexColor
 
@@ -86,8 +89,14 @@ private val DarkColors = darkColorScheme(
     surfaceContainerHighest = Color(0xFF2B2F35),
 )
 
+/**
+ * 全局主题。[fontScale] 来自设置里的「字体大小」（SettingsStore.fontScale）：
+ * 通过官方机制覆盖 LocalDensity.fontScale，让应用内全部 sp 文字（typography 与
+ * 手写 sp）统一按该倍率渲染——效果等同「文字用 dp 固定」：不再跟随系统字体
+ * 缩放，避免系统把字体调大后界面破版；布局尺寸（dp）不受影响，只缩文字。
+ */
 @Composable
-fun AppTheme(themeMode: String, content: @Composable () -> Unit) {
+fun AppTheme(themeMode: String, fontScale: Float = 1f, content: @Composable () -> Unit) {
     val dark = when (themeMode) {
         "light" -> false
         "dark" -> true
@@ -96,8 +105,15 @@ fun AppTheme(themeMode: String, content: @Composable () -> Unit) {
     MaterialTheme(
         colorScheme = if (dark) DarkColors else LightColors,
         shapes = AppShapes,
-        content = content,
-    )
+    ) {
+        // 只在主题内覆盖：沿用系统 density，仅替换 fontScale（Density 无 copy，直接构造）
+        val base = LocalDensity.current
+        CompositionLocalProvider(
+            LocalDensity provides Density(density = base.density, fontScale = fontScale),
+        ) {
+            content()
+        }
+    }
 }
 
 /** `#RRGGBB` → Compose Color；非法返回灰色。 */

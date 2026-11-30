@@ -78,6 +78,13 @@ class SettingsStore private constructor() {
     private val _hideNotificationDetail = MutableStateFlow(false)
     val hideNotificationDetail: StateFlow<Boolean> get() = _hideNotificationDetail
 
+    /**
+     * 应用内字体倍率：不跟随系统字体缩放，全部文字按 design 稿尺寸 × 此倍率渲染。
+     * 1.0 = 默认观感；调节范围与上限见 [FONT_SCALE_MIN] / [FONT_SCALE_MAX]。
+     */
+    private val _fontScale = MutableStateFlow(FONT_SCALE_DEFAULT)
+    val fontScale: StateFlow<Float> get() = _fontScale
+
     fun load(context: Context) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val raw = prefs.getString(KEY_SETTINGS, null) ?: return
@@ -107,6 +114,11 @@ class SettingsStore private constructor() {
             if (map.has("hideNotificationDetail") && !map.isNull("hideNotificationDetail")) {
                 _hideNotificationDetail.value = map.optBoolean("hideNotificationDetail", false)
             }
+            // 字体倍率：旧版本没有这个键时 optDouble 落回 1.0（即当前默认观感），不写回；
+            // 存档里的越界值钳到范围内，防止手改文件把界面撑破
+            _fontScale.value = map.optDouble("fontScale", FONT_SCALE_DEFAULT.toDouble())
+                .toFloat()
+                .coerceIn(FONT_SCALE_MIN, FONT_SCALE_MAX)
             // 旧版本没有统计卡配置：保持默认，不写回
             val cards = map.optJSONArray("statCards")
             if (cards != null) {
@@ -130,6 +142,7 @@ class SettingsStore private constructor() {
         statCards: List<StatCard>? = null,
         liveUpdateEnabled: Boolean? = null,
         hideNotificationDetail: Boolean? = null,
+        fontScale: Float? = null,
     ) {
         if (themeMode != null) _themeMode.value = themeMode
         if (notifyEnabled != null) _notifyEnabled.value = notifyEnabled
@@ -138,12 +151,15 @@ class SettingsStore private constructor() {
         if (statCards != null) _statCards.value = StatCard.normalize(statCards.map { it.key })
         if (liveUpdateEnabled != null) _liveUpdateEnabled.value = liveUpdateEnabled
         if (hideNotificationDetail != null) _hideNotificationDetail.value = hideNotificationDetail
+        if (fontScale != null) {
+            _fontScale.value = fontScale.coerceIn(FONT_SCALE_MIN, FONT_SCALE_MAX)
+        }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
             .putString(
                 KEY_SETTINGS,
                 JSONObject()
-                    .put("version", 8)
+                    .put("version", 9)
                     .put("theme", _themeMode.value.name)
                     .put("notifyEnabled", _notifyEnabled.value)
                     .put("notifyTime", _notifyTime.value)
@@ -151,6 +167,7 @@ class SettingsStore private constructor() {
                     .put("statCards", JSONArray(_statCards.value.map { it.key }))
                     .put("liveUpdateEnabled", _liveUpdateEnabled.value)
                     .put("hideNotificationDetail", _hideNotificationDetail.value)
+                    .put("fontScale", _fontScale.value.toDouble())
                     .toString(),
             )
             .apply()
@@ -160,6 +177,15 @@ class SettingsStore private constructor() {
         private const val PREFS = "settings"
         private const val KEY_SETTINGS = "settings"
         private val TIME_REGEX = Regex("^([01]\\d|2[0-3]):[0-5]\\d$")
+
+        /** 字体倍率默认值：与设计稿 1:1，不跟随系统字体缩放。 */
+        const val FONT_SCALE_DEFAULT = 1.0f
+
+        /** 字体倍率下限：再小正文（13sp 档）会小到难以阅读。 */
+        const val FONT_SCALE_MIN = 0.8f
+
+        /** 字体倍率上限：再大会在 48dp 切换器 / 56dp 管理行等固定高度容器里溢出。 */
+        const val FONT_SCALE_MAX = 1.3f
 
         @Volatile
         private var instance: SettingsStore? = null

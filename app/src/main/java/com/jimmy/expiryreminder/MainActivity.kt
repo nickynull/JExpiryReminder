@@ -150,6 +150,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val settings = SettingsStore.get()
             val themeMode by settings.themeMode.collectAsStateWithLifecycle()
+            val fontScale by settings.fontScale.collectAsStateWithLifecycle()
 
             // 系统栏图标深浅跟随应用主题（system 跟系统，light 用深色图标，dark 用浅色图标）
             val darkTheme = when (themeMode) {
@@ -181,7 +182,7 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            AppTheme(themeMode.name) {
+            AppTheme(themeMode.name, fontScale) {
                 Surface {
                     var screen by rememberSaveable(stateSaver = ScreenSaver) {
                         // 冷启动首屏由启动 Intent 决定：小组件按钮、或长按图标的快捷方式。

@@ -43,6 +43,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
@@ -51,8 +52,10 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -68,9 +71,11 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.path
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -105,6 +110,7 @@ fun SettingsScreen(onBack: () -> Unit, onTransfer: () -> Unit) {
     val statCards by settings.statCards.collectAsStateWithLifecycle()
     val liveUpdateEnabled by settings.liveUpdateEnabled.collectAsStateWithLifecycle()
     val hideNotificationDetail by settings.hideNotificationDetail.collectAsStateWithLifecycle()
+    val fontScale by settings.fontScale.collectAsStateWithLifecycle()
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
@@ -118,6 +124,11 @@ fun SettingsScreen(onBack: () -> Unit, onTransfer: () -> Unit) {
     var showClearConfirm by remember { mutableStateOf(false) }
     var showLiveDetail by remember { mutableStateOf(false) }
     var showReliabilityDetail by remember { mutableStateOf(false) }
+    // 字体大小滑杆的本地值：拖动中只改它保证跟手，松手（onValueChangeFinished）才落盘；
+    // remember(fontScale) 让外部变更（重置、导入设置后重组）把滑杆拉回当前存档值
+    var fontScaleSlider by remember(fontScale) {
+        mutableFloatStateOf(fontScale)
+    }
     // 「?」图标打开的说明弹窗；与动作类弹窗分开，避免整行点击误触
     var activeHelp by remember { mutableStateOf<SettingHelp?>(null) }
     val clipboard = LocalClipboardManager.current
@@ -394,6 +405,43 @@ fun SettingsScreen(onBack: () -> Unit, onTransfer: () -> Unit) {
                     }
                 }
             }
+
+            ListItem(
+                headlineContent = {
+                    HelpTitle(SettingsHelp.FontScale, onShow = { activeHelp = SettingsHelp.FontScale })
+                },
+                supportingContent = {
+                    Column {
+                        Text("当前 ${Math.round(fontScaleSlider * 100)}%，不跟随系统字体缩放")
+                        Slider(
+                            value = fontScaleSlider,
+                            onValueChange = { fontScaleSlider = it },
+                            valueRange = SettingsStore.FONT_SCALE_MIN..SettingsStore.FONT_SCALE_MAX,
+                            onValueChangeFinished = {
+                                // 松手才写盘：拖动过程中每次变更都写 SharedPreferences 会太频繁
+                                settings.update(context, fontScale = fontScaleSlider)
+                            },
+                        )
+                        // 拖动时的实时预览：用本地滑杆值临时覆盖 fontScale，
+                        // 不等落盘，所见即所得
+                        val previewDensity = LocalDensity.current
+                        CompositionLocalProvider(
+                            LocalDensity provides Density(
+                                density = previewDensity.density,
+                                fontScale = fontScaleSlider,
+                            ),
+                        ) {
+                            Text("预览：牛奶 2026-12-05 到期，剩 5 天")
+                        }
+                    }
+                },
+                trailingContent = {
+                    TextButton(onClick = {
+                        fontScaleSlider = SettingsStore.FONT_SCALE_DEFAULT
+                        settings.update(context, fontScale = SettingsStore.FONT_SCALE_DEFAULT)
+                    }) { Text("重置") }
+                },
+            )
 
             ListItem(
                 headlineContent = {
