@@ -1,5 +1,14 @@
 # Changelog
 
+## [2.7.0](https://github.com/nickynull/JExpiryReminder/compare/v2.6.1...v2.7.0) (2026-11-30)
+
+
+### Features
+
+* **ui:** 新增字体大小设置，应用文字不再跟随系统缩放 ([1da1338](https://github.com/nickynull/JExpiryReminder/commit/1da13383fdf85b301582eaa1a834df7599ee1328))
+* **widget:** 日历组件新增倒计时/日期显示切换钮 ([2b723ac](https://github.com/nickynull/JExpiryReminder/commit/2b723ac5b2a14ceb491453ea30068acc266c0be5))
+* **widget:** 日历角标改为圆角方块并 1:1 重绘预览图 ([1c6e8cd](https://github.com/nickynull/JExpiryReminder/commit/1c6e8cd57b37485107dface01c3a635f6af404de))
+
 ## [2.6.1](https://github.com/nickynull/JExpiryReminder/compare/v2.6.0...v2.6.1) (2026-11-29)
 
 
