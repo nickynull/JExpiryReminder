@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 日历格数字角标圆底（深色主题，提亮版） -->
-<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+<!-- 日历格数字角标圆角方块底（深色主题提亮版，圆角 2dp，2026-11-30 定案） -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <corners android:radius="2dp" />
     <solid android:color="#85CE61" />
 </shape>

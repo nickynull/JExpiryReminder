@@ -5,11 +5,27 @@
 
 输出: app/src/main/res/drawable-nodpi/widget_preview_calendar.png
 规格: 1290×645（430×215dp × 3px/dp，4×2 卡片），圆角 60px（20dp）。
-样例: 2026 年 11 月（周日起始，29 号今天高亮 + 红圆标 1，30 号橙圆标 2）。
-到期标记 = 数字下方 8dp 数字圆标（白字 5dp）；日历第 7 个等高行
-「今天是星期日」（节日日则显「今天是xx」主色，与日期行同行高）。
-2026-11-29 晚起真卡按当月实际周数显示（11 月 = 5 周，多余行 GONE，
-剩余行等分），预览同步 5 行、行高重新均分；今日列表 2 行。
+样例: 2026 年 11 月（周日起始，29 号今天高亮 + 红角标 1，30 号橙角标 2）。
+
+【1:1 复原】全部几何/配色逐项取自真卡源文件，勿凭感觉调数：
+- 卡片: widget_bg（白底 20dp 圆角）+ 全局 padding 8dp
+- 头部: widget_calendar.xml —— 内容高 22dp（按钮决定），日期 14dp Bold
+  #1F2D3D + 农历 11dp #8A94A6（间距 5dp，与按钮行同在 22dp 内垂直居中）；
+  右侧 3 个 22dp 圆钮 #FFC107（天/相机/加号），间距 6dp，最右贴边
+- 分隔线: 头部下 2dp，高 0.5dp，#1F8A94A6（12% alpha 按 Android 合成折算）
+- 主体: 分隔线下 2dp，高度 = 215-8-22-2-0.5-2-8 = 172.5dp
+- 左列表 weight 0.55 / 右日历 weight 0.45 + marginStart 8dp
+- 列表行: widget_item.xml —— minHeight 26dp、行间 divider 3dp、圆角 8dp、
+  padding 4dp、色条 3×12dp、物品名 13dp（距色条 4dp）、右侧状态字 10dp Bold
+  （Provider 代码 setTextViewTextSize 10dp 覆盖 XML 的 12dp）
+- 日历: 星期表头 9dp（周日起始，日/六 #E24B4A 其余 #8A94A6），下余高度按
+  可见 weight 行均分（5 周月 = 5 日期行 + 1「今天是x」行 = 6 行）
+- 格: 日期 9dp 顶对齐 +1dp；「今天」整格 #1AE6A23C 6dp 圆角（10% alpha 折算）；
+  角标 = 满格宽左右各留 4dp 外边距（2026-11-30 用户定案方案 B）、8dp 高
+  2dp 圆角方块（顶 +11dp，白字 5dp 居中），
+  状态色 widget_badge_*：expired #F56C6C / soon #E6A23C
+- 文字定位: Android includeFontPadding=false 时 TextView 高 = ascent+descent，
+  用 PIL font.getmetrics() 同源计算，baseline = top + ascent
 
 用法: python tools/gen_widget_preview_calendar.py
 依赖: Pillow；中文字体取 Windows 自带微软雅黑。
@@ -21,110 +37,145 @@ SCALE = 3  # px per dp
 W = 430 * SCALE
 H = 215 * SCALE
 RADIUS = 20 * SCALE
-PADDING = 8 * SCALE
 
+# ---- 配色（浅色主题，与 widget_calendar.xml / WidgetTheme 一致）----
 CARD = (255, 255, 255, 255)
-TITLE = (31, 45, 61, 255)       # #1F2D3D
-MUTED = (138, 148, 166, 255)    # #8A94A6
-ACCENT = (230, 162, 60, 255)    # #E6A23C
-RED = (226, 75, 74, 255)        # #E24B4A
-RED_TXT = (245, 108, 108, 255)  # #F56C6C
+TITLE = (31, 45, 61, 255)        # #1F2D3D
+MUTED = (138, 148, 166, 255)     # #8A94A6
+ACCENT = (230, 162, 60, 255)     # #E6A23C
+WEEKEND = (226, 75, 74, 255)     # #E24B4A 星期表头周末
+RED_TXT = (245, 108, 108, 255)   # #F56C6C expired 状态字/角标
+AMBER = (230, 162, 60, 255)      # #E6A23C soon 状态字/角标
+BTN_YELLOW = (255, 193, 7, 255)  # #FFC107 圆钮
+WHITE = (255, 255, 255, 255)
 ROW_EXPIRED = (255, 241, 240, 255)  # widget_row_expired #FFF1F0
 ROW_SOON = (255, 247, 230, 255)     # widget_row_soon #FFF7E6
-BAR_GREEN = (103, 194, 58, 255)     # #67C23A
+BAR_GREEN = (103, 194, 58, 255)     # 示例分类色条 #67C23A
 BAR_AMBER = (230, 162, 60, 255)
-DIVIDER = (31, 138, 148, 166)   # #1F8A94A6
+# #1F8A94A6（12% 灰）在白底上的合成结果
+DIVIDER = (241, 242, 244, 255)
+# #1AE6A23C（10% 主色）在白底上的合成结果
+TODAY_BG = (253, 246, 235, 255)
 
 FONT_PATH = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts", "msyh.ttc")
 FONT_BOLD_PATH = os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts", "msyhbd.ttc")
 
+_font_cache = {}
+
 def font(size_dp, bold=False):
-    path = FONT_BOLD_PATH if bold else FONT_PATH
-    return ImageFont.truetype(path, size_dp * SCALE)
+    key = (size_dp, bold)
+    if key not in _font_cache:
+        path = FONT_BOLD_PATH if bold else FONT_PATH
+        _font_cache[key] = ImageFont.truetype(path, size_dp * SCALE)
+    return _font_cache[key]
 
-def text(draw, xy, s, size_dp, color, bold=False, anchor="la"):
-    draw.text(xy, s, font=font(size_dp, bold), fill=color, anchor=anchor)
+def line_h(size_dp, bold=False):
+    """Android includeFontPadding=false 的 TextView 高度（dp）≈ ascent+descent。"""
+    a, d = font(size_dp, bold).getmetrics()
+    return (a + d) / SCALE
 
-def rounded(draw, box, radius_dp, fill, outline=None, width=0):
-    draw.rounded_rectangle(box, radius=radius_dp * SCALE, fill=fill,
-                           outline=outline, width=width)
+def ascent(size_dp, bold=False):
+    """字体 ascent（dp）。"""
+    return font(size_dp, bold).getmetrics()[0] / SCALE
+
+def P(v):
+    """dp -> px"""
+    return int(round(v * SCALE))
+
+def text_top(draw, x_dp, top_dp, s, size_dp, color, bold=False, anchor="ms"):
+    """按 TextView 语义画字：top_dp = 视图顶，baseline = top + ascent。
+    anchor: ms=水平居中 / ls=左对齐 / rs=右对齐（均以 baseline 定位）。"""
+    draw.text((P(x_dp), P(top_dp + ascent(size_dp, bold))), s,
+              font=font(size_dp, bold), fill=color, anchor=anchor)
+
+def text_mid(draw, cx_dp, cy_dp, s, size_dp, color, bold=False):
+    """gravity=center 语义：整字中心对齐给定点。"""
+    draw.text((P(cx_dp), P(cy_dp)), s, font=font(size_dp, bold), fill=color, anchor="mm")
+
+def rounded(draw, box_dp, radius_dp, fill):
+    draw.rounded_rectangle([P(box_dp[0]), P(box_dp[1]), P(box_dp[2]), P(box_dp[3])],
+                           radius=P(radius_dp), fill=fill)
+
+def text_w(draw, s, size_dp, bold=False):
+    return draw.textlength(s, font=font(size_dp, bold)) / SCALE
 
 def main():
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     draw = ImageDraw.Draw(img)
-    # 白卡 + 20dp 圆角（与 widget_bg 一致）
-    rounded(draw, (0, 0, W, H), 20, CARD)
+    rounded(draw, (0, 0, 430, 215), 20, CARD)  # widget_bg 白底 20dp 圆角
 
-    x0, y0 = PADDING, PADDING
-    content_w = W - PADDING * 2
+    PAD = 8
+    x0 = y0 = PAD
+    cw = 430 - PAD * 2          # 内容宽 414dp
 
-    # ---- 头部：日期 + 农历（普通日样例，无节日行） ----
-    header_y = y0
-    text(draw, (x0, header_y), "11月29日", 14, TITLE, bold=True)
-    date_w = draw.textlength("11月29日", font=font(14, True))
-    text(draw, (x0 + date_w + 5 * SCALE, header_y + 2 * SCALE), "丙午马年十月廿五", 11, MUTED)
+    # ---- 头部（高 22dp = 三个 22dp 圆钮决定；minHeight 20dp 被撑高）----
+    header_h = 22
+    header_cy = y0 + header_h / 2
+    date_h = line_h(14, True)
+    text_top(draw, x0, header_cy - date_h / 2, "11月29日", 14, TITLE, bold=True, anchor="ls")
+    date_w = text_w(draw, "11月29日", 14, True)
+    lunar_h = line_h(11)
+    text_top(draw, x0 + date_w + 5, header_cy - lunar_h / 2, "丙午马年十月廿五", 11, MUTED, anchor="ls")
 
-    # 右侧圆钮：显示模式切换（天/日）+ 相机 + 加号（同真实卡片 22dp）
-    btn = 22 * SCALE
-    add_cx = x0 + content_w - btn // 2
-    add_cy = header_y + 12 * SCALE
-    cam_cx = add_cx - btn - 6 * SCALE
-    mode_cx = cam_cx - btn - 6 * SCALE
-    # 模式切换钮：实心品牌黄底 + 白字「天」（= 当前显示倒计时，与相机/加号同款）
-    draw.ellipse((mode_cx - btn // 2, add_cy - btn // 2,
-                  mode_cx + btn // 2, add_cy + btn // 2), fill=(255, 193, 7, 255))
-    draw.text((mode_cx, add_cy - 1 * SCALE), "天", font=font(10, True),
-              fill=(255, 255, 255, 255), anchor="mm")
-    draw.ellipse((add_cx - btn // 2, add_cy - btn // 2,
-                  add_cx + btn // 2, add_cy + btn // 2), fill=(255, 193, 7, 255))
-    draw.text((add_cx, add_cy - 1 * SCALE), "+", font=font(14, True),
-              fill=(255, 255, 255, 255), anchor="mm")
-    draw.ellipse((cam_cx - btn // 2, add_cy - btn // 2,
-                  cam_cx + btn // 2, add_cy + btn // 2), fill=(255, 193, 7, 255))
-    # 相机简形：机身 + 镜头
-    bw, bh = 12 * SCALE, 8 * SCALE
-    bx, by = cam_cx - bw // 2, add_cy - bh // 2 - 1 * SCALE
-    draw.rounded_rectangle((bx, by, bx + bw, by + bh), radius=2 * SCALE, fill=(255, 255, 255, 255))
-    draw.rounded_rectangle((cam_cx - 3 * SCALE, by - 2 * SCALE, cam_cx + 3 * SCALE, by + 1),
-                           radius=1 * SCALE, fill=(255, 255, 255, 255))
-    draw.ellipse((cam_cx - 3 * SCALE, add_cy - 3 * SCALE, cam_cx + 3 * SCALE, add_cy + 3 * SCALE),
-                 fill=(255, 193, 7, 255))
-    draw.ellipse((cam_cx - 2 * SCALE, add_cy - 2 * SCALE, cam_cx + 2 * SCALE, add_cy + 2 * SCALE),
-                 fill=(255, 255, 255, 255))
+    # 右侧圆钮：加号最右贴边，向左 6dp 间隔依次为相机、模式切换（真卡顺序）
+    btn = 22
+    add_cx = x0 + cw - btn / 2
+    cam_cx = add_cx - btn / 2 - 6 - btn / 2
+    mode_cx = cam_cx - btn / 2 - 6 - btn / 2
+    r = btn / 2
+    draw.ellipse([P(mode_cx - r), P(header_cy - r), P(mode_cx + r), P(header_cy + r)], fill=BTN_YELLOW)
+    text_mid(draw, mode_cx, header_cy, "天", 10, WHITE, bold=True)
+    draw.ellipse([P(cam_cx - r), P(header_cy - r), P(cam_cx + r), P(header_cy + r)], fill=BTN_YELLOW)
+    # 相机简形（图标区 22-4*2=14dp，与真卡 padding 4dp 一致）
+    bx, by = cam_cx - 6, header_cy - 4
+    draw.rounded_rectangle([P(bx), P(by), P(bx + 12), P(by + 8)], radius=P(2), fill=WHITE)
+    draw.rounded_rectangle([P(cam_cx - 3), P(by - 3), P(cam_cx + 3), P(by)], radius=P(1), fill=WHITE)
+    draw.ellipse([P(cam_cx - 3), P(header_cy - 3), P(cam_cx + 3), P(header_cy + 3)], fill=BTN_YELLOW)
+    draw.ellipse([P(cam_cx - 2), P(header_cy - 2), P(cam_cx + 2), P(header_cy + 2)], fill=WHITE)
+    draw.ellipse([P(add_cx - r), P(header_cy - r), P(add_cx + r), P(header_cy + r)], fill=BTN_YELLOW)
+    text_mid(draw, add_cx, header_cy, "+", 14, WHITE)
 
-    # ---- 分隔线 ----
-    div_y = header_y + 22 * SCALE
-    draw.line((x0, div_y, x0 + content_w, div_y), fill=DIVIDER, width=1)
+    # ---- 分隔线：头部 + 2dp，高 0.5dp（≈2px）----
+    div_y = y0 + header_h + 2
+    draw.rectangle([P(x0), P(div_y), P(x0 + cw), P(div_y + 0.5)], fill=DIVIDER)
 
-    # ---- 主体：左列表 + 右日历 ----
-    body_y = div_y + 4 * SCALE
-    left_w = int(content_w * 0.55)
-    right_x = x0 + left_w + 8 * SCALE
-    right_w = content_w - left_w - 8 * SCALE
+    # ---- 主体：分隔线 + 2dp 起，到底部 padding ----
+    body_y = div_y + 0.5 + 2
+    body_h = (215 - PAD) - body_y  # 172.5dp
+    left_w = (cw - 8) * 0.55       # weight 0.55 / 0.45 + marginStart 8dp
+    right_x = x0 + left_w + 8
+    right_w = cw - left_w - 8
 
-    # 左侧今日列表 2 行（22dp 高，圆角 8dp）
-    row_h = 22 * SCALE
-    rows = [("牛奶", "已过期", RED_TXT, ROW_EXPIRED, BAR_GREEN),
-            ("面包", "今天", ACCENT, ROW_SOON, BAR_AMBER)]
+    # ---- 左列表（widget_item：行 26dp + divider 3dp）----
+    rows = [
+        ("牛奶", "已过期 3 天", RED_TXT, ROW_EXPIRED, BAR_GREEN),
+        ("面包", "今天到期", AMBER, ROW_SOON, BAR_AMBER),
+    ]
+    row_h, gap = 26, 3
+    name_h = line_h(13)
+    days_h = line_h(10, True)
     ry = body_y
     for name, days, dcolor, bg, bar in rows:
         rounded(draw, (x0, ry, x0 + left_w, ry + row_h), 8, bg)
-        draw.rectangle((x0 + 8 * SCALE, ry + 6 * SCALE,
-                        x0 + 10 * SCALE, ry + 16 * SCALE), fill=bar)
-        text(draw, (x0 + 16 * SCALE, ry + 5 * SCALE), name, 11, TITLE)
-        dw = draw.textlength(days, font=font(10, True))
-        text(draw, (x0 + left_w - 10 * SCALE - dw, ry + 6 * SCALE), days, 10, dcolor, bold=True)
-        ry += row_h + 3 * SCALE
+        # 色条 3×12dp 垂直居中，radius 2dp（widget_bar）
+        draw.rounded_rectangle([P(x0 + 4), P(ry + 7), P(x0 + 4 + 3), P(ry + 7 + 12)],
+                               radius=P(2), fill=bar)
+        text_top(draw, x0 + 4 + 3 + 4, ry + (row_h - name_h) / 2, name, 13, TITLE, anchor="ls")
+        text_top(draw, x0 + left_w - 4, ry + (row_h - days_h) / 2, days, 10, dcolor,
+                 bold=True, anchor="rs")
+        ry += row_h + gap
 
-    # 右侧日历：2026 年 11 月，周日起始
-    cell_w = right_w // 7
-    head_y = body_y
+    # ---- 右日历：表头 9dp，其余高度按可见 weight 行均分 ----
+    cell_w = right_w / 7
+    head_h = line_h(9)
     for i, wd in enumerate(["日", "一", "二", "三", "四", "五", "六"]):
-        color = RED if i in (0, 6) else MUTED
-        text(draw, (right_x + i * cell_w + cell_w // 2, head_y), wd, 8, color, anchor="ma")
-    # 行高按卡片剩余高度均分（5 行月份，与真卡 weight=1 一致）
-    row_y = head_y + 12 * SCALE
-    row_h_grid = 25 * SCALE
+        color = WEEKEND if i in (0, 6) else MUTED
+        text_top(draw, right_x + i * cell_w + cell_w / 2, body_y, wd, 9, color)
+
+    # 5 周月：5 个日期行 + 第 7 行「今天是x」= 6 个可见 weight 行
+    n_rows = 6
+    row_h_grid = (body_h - head_h) / n_rows
+    row_top = body_y + head_h
     weeks = [
         [1, 2, 3, 4, 5, 6, 7],
         [8, 9, 10, 11, 12, 13, 14],
@@ -132,31 +183,25 @@ def main():
         [22, 23, 24, 25, 26, 27, 28],
         [29, 30, None, None, None, None, None],
     ]
-    badges = {29: (RED, "1"), 30: (ACCENT, "2")}
+    badges = {29: (RED_TXT, "1"), 30: (AMBER, "2")}  # widget_badge_expired / _soon
     for week in weeks:
         for i, d in enumerate(week):
-            cx = right_x + i * cell_w
             if d is None:
                 continue
-            cell_box = (cx + 2 * SCALE, row_y, cx + cell_w - 2 * SCALE, row_y + row_h_grid)
-            if d == 29:  # 今天：主色低透明度高亮 + 加粗
-                rounded(draw, cell_box, 6, (230, 162, 60, 30))
-            num_color = (176, 112, 16, 255) if d == 29 else TITLE
-            text(draw, (cx + cell_w // 2, row_y + 2 * SCALE), str(d), 9, num_color,
-                 bold=(d == 29), anchor="ma")
-            if d in badges:  # 数字圆标：数字下方 10dp 处，8dp 圆 + 5dp 白字
+            cx = right_x + i * cell_w
+            if d == 29:  # 今天：整格 #1AE6A23C 6dp 圆角，数字加粗主色
+                rounded(draw, (cx, row_top, cx + cell_w, row_top + row_h_grid), 6, TODAY_BG)
+            num_color = ACCENT if d == 29 else TITLE
+            text_top(draw, cx + cell_w / 2, row_top + 1, str(d), 9, num_color, bold=(d == 29))
+            if d in badges:  # 满格宽角标：左右各留 4dp，顶 +11dp，高 8dp，圆角 2dp，白字 5dp 居中
                 color, label = badges[d]
-                r = 4 * SCALE
-                cy = row_y + 15 * SCALE
-                draw.ellipse((cx + cell_w // 2 - r, cy - r,
-                              cx + cell_w // 2 + r, cy + r), fill=color)
-                draw.text((cx + cell_w // 2, cy), label, font=font(5),
-                          fill=(255, 255, 255, 255), anchor="mm")
-        row_y += row_h_grid + 6 * SCALE
+                b_top = row_top + 11
+                rounded(draw, (cx + 4, b_top, cx + cell_w - 4, b_top + 8), 2, color)
+                text_mid(draw, cx + cell_w / 2, b_top + 4, label, 5, WHITE)
+        row_top += row_h_grid
 
-    # 第 7 行（与日期行同行高同位）：今天是节日/星期x（样例 = 星期日回落态，灰色）
-    text(draw, (right_x + right_w // 2, row_y + 2 * SCALE), "今天是星期日", 9, MUTED,
-         anchor="ma")
+    # 第 7 行（等高 weight 行）：今天是节日/星期x，gravity=center 全居中
+    text_mid(draw, right_x + right_w / 2, row_top + row_h_grid / 2, "今天是星期日", 9, MUTED)
 
     out = os.path.join(os.path.dirname(__file__), "..",
                        "app/src/main/res/drawable-nodpi/widget_preview_calendar.png")

@@ -25,8 +25,9 @@ import java.time.YearMonth
  *   多余周行整体 GONE，剩余行等分高度，避免 5 行月份底部出现整行空白）+ 第 7 个等高行「今天是节日/
  *   星期x」（与日期行同行高均分，节日主色高亮、非节日灰色回落，恒显；
  *   节日数据来自 LunarHelper）。
- *   日期数字 9dp 顶对齐，正下方固定偏移 9dp 处挂 8dp 数字圆标（白字 5dp，
- *   显当天到期数，≥5 显 5+），间距不随行高变化。
+ *   日期数字 9dp 顶对齐，正下方固定偏移 11dp 处挂满格宽数字圆角方块（白字 5dp，
+ *   显当天到期数，≥5 显 5+；2026-11-30 定案：圆 → 圆角 2dp 方块，宽度充满整格
+ *   不拥挤），间距不随行高变化。
  *   （2026-11-29 压紧版定案；底行改等高行：固定高度底行会挤压 6 行格子
  *   导致圆标被压扁，2026-11-29 晚定案）
  *
@@ -203,7 +204,7 @@ class ExpiryWidgetCalendar : AppWidgetProvider() {
             )
             val day = snapshot.days[date.toString()]
             if (day != null && day.count > 0) {
-                // 数字圆标：位置在布局里固定（数字下方 10dp），这里只补数量与颜色
+                // 数字圆角方块：位置在布局里固定（数字下方 11dp），这里只补数量与颜色
                 views.setViewVisibility(badgeView, android.view.View.VISIBLE)
                 views.setTextViewText(badgeView, if (day.count >= 5) "5+" else day.count.toString())
                 views.setInt(badgeView, "setBackgroundResource", badgeRes(day.status, dark))
@@ -220,7 +221,7 @@ class ExpiryWidgetCalendar : AppWidgetProvider() {
         }
     }
 
-    /** 状态 → 数字圆标 drawable（浅/深两套，见 drawable/widget_badge_*）。 */
+    /** 状态 → 数字角标 drawable（圆角 2dp 方块，浅/深两套，见 drawable/widget_badge_*）。 */
     private fun badgeRes(status: ExpiryStatus, dark: Boolean): Int = when (status) {
         ExpiryStatus.expired ->
             if (dark) R.drawable.widget_badge_expired_dark else R.drawable.widget_badge_expired
