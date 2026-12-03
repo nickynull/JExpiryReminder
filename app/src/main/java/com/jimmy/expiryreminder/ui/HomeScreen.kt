@@ -145,7 +145,9 @@ import com.jimmy.expiryreminder.core.ShelfLifeUnit
 import com.jimmy.expiryreminder.core.Spaces
 import com.jimmy.expiryreminder.core.remindDaysSummary
 import com.jimmy.expiryreminder.notify.ReminderService
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
@@ -227,6 +229,22 @@ internal data class ViewerState(
     val index: Int,
     val origin: ImageOrigin?,
 )
+
+/**
+ * 主页列表的槽位单源：LazyColumn 按它逐条发射，小组件定位的平铺下标也在这里查——
+ * 渲染与定位永远读同一份列表结构，不存在第二套口径（详见 HomeScreen 内 listSlots 注释）。
+ * 将来给列表加置顶横幅、页脚等新槽位，只需扩展这里的类型与 builder，定位自动跟上。
+ */
+private sealed interface HomeSlot {
+    /** 状态分组小标题。 */
+    data class Header(val status: ExpiryStatus, val count: Int) : HomeSlot
+
+    /** 物品行（携带完整 item，行内容直接取用）。 */
+    data class Row(val item: ExpiryItem) : HomeSlot
+
+    /** 空态占位（当前分类/模式无记录或数据未加载）。 */
+    data object Empty : HomeSlot
+}
 
 /** 参考稿样式首页：白底标题区 + 统计卡 + 搜索/筛选 + 状态分组列表。
  *
@@ -354,6 +372,22 @@ fun HomeScreen(
         val byStatus = filtered.groupBy { store.statusOf(it) }
         ExpiryStatus.entries.mapNotNull { s -> byStatus[s]?.let { s to it } }
     }
+    // —— 列表槽位单源 ——
+    // LazyColumn 内容按 listSlots 逐条发射，小组件定位的平铺下标也在 listSlots 里查：
+    // 渲染与定位共用同一份结构，index 不可能和列表脱节。数据或筛选一变，grouped
+    // 重算 → listSlots 重建 → 下面的滚动执行器按新列表继续（见执行器注释）。
+    val listSlots = remember(grouped) {
+        buildList {
+            if (grouped.isEmpty()) {
+                add(HomeSlot.Empty)
+            } else {
+                grouped.forEach { (status, items) ->
+                    add(HomeSlot.Header(status, items.size))
+                    items.forEach { add(HomeSlot.Row(it)) }
+                }
+            }
+        }
+    }
     // 标签左侧的色点跟候选菜单同源（同一分类定义 / 「全部分类」的颜色覆盖），且始终显示
     val selectedCategory = if (filter.category == HomeFilterState.ALL) null
     else store.categoryOptions().firstOrNull { it.id == filter.category }
@@ -439,25 +473,43 @@ fun HomeScreen(
         }
     }
 
-    // 真的换了分类或列表模式才回顶部；从编辑页返回时保留原来的滚动位置
+    // 真的换了分类或列表模式才回顶部；从编辑页返回时保留原来的滚动位置。
+    // 回顶不再自己持 listState 滚动，改成投递指令给下方唯一滚动执行器——
+    // listState 同一时刻只有一个滚动主人，回顶与定位串行消化，不会互斥打架。
     val listState = rememberLazyListState()
     var scrolledKey by remember { mutableStateOf(filter.category + "|" + filter.listMode) }
     val currentScrollKey = filter.category + "|" + filter.listMode
+    var scrollTopPending by remember { mutableStateOf(false) }
     LaunchedEffect(currentScrollKey) {
         if (scrolledKey != currentScrollKey) {
             scrolledKey = currentScrollKey
-            if (filtered.isNotEmpty()) listState.scrollToItem(0)
+            scrollTopPending = true
         }
     }
 
-    // —— 小组件定位：行点击进主页后滚动到目标物品并短暂高亮 ——
-    // 只以 locateItemId 为 key：筛选复位、数据加载引起的重组不会取消进行中的滚动。
-    // 冷启动时数据异步加载、列表首帧可能还没测量，必须分步等待，否则滚动命令
-    // 打在空列表上会被静默吞掉（表现为「回了主页但没定位」，2026-11-26 教训）。
+    // —— 小组件定位（组件行 / 日历格 / 将来的通知点击，都只发 locateItemId 指令）——
+    // 唯一滚动执行器，串行消化「回顶」与「定位」。key 带 listSlots：筛选归位或数据
+    // 变化都会重建 slots → effect 按新列表重启，从结构上避开两类旧竞态：
+    // ① 旧版在筛选写入后、重组落地前读 layoutInfo，读到旧列表条数（2026-12-03 定位）；
+    // ② 回顶 effect 与定位滚动抢同一 listState，互斥抛取消把定位协程整个炸死。
+    // 定位三阶段：①等数据就绪 ②筛选归位（真的要变就返回，等 slots 重建重启）
+    // ③slots 已是归位后的列表 → 查下标 → 等测量 → 滚动 → 按行 key 校验。
     var highlightId by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(locateItemId) {
+    // 高亮消退独立计时：执行器无论怎么被重启/取消，行都不会卡在常亮态
+    LaunchedEffect(highlightId) {
+        if (highlightId != null) {
+            kotlinx.coroutines.delay(1600)
+            highlightId = null
+        }
+    }
+    LaunchedEffect(locateItemId, scrollTopPending, listSlots) {
+        // —— 回顶指令（若有定位指令，先回顶再定位，串行不冲突）——
+        if (scrollTopPending) {
+            scrollTopPending = false
+            if (filtered.isNotEmpty()) listState.scrollToItem(0)
+        }
         val id = locateItemId ?: return@LaunchedEffect
-        // 1. 等数据就绪（冷启动最多等 5s）
+        // ① 等数据就绪（冷启动最多等 5s）
         var target: ExpiryItem? = null
         var waited = 0
         while (target == null && waited < 5000) {
@@ -471,42 +523,46 @@ fun HomeScreen(
             onLocateDone()
             return@LaunchedEffect
         }
-        // 2. 无条件复位筛选，保证物品可见；列表模式跟随物品类型
-        if (store.itemsInSpace(filter.space).none { it.id == id }) filter.space = Spaces.ALL
-        filter.keyword = ""
-        filter.category = HomeFilterState.ALL
-        filter.listMode = if (target.repeatEnabled) HomeFilterState.MODE_CYCLE
-        else HomeFilterState.MODE_COUNTDOWN
-        // 3. 用与列表同一口径（全部空间/全部分类/无关键词/物品对应模式）现算平铺下标；
-        //    不读协程闭包里的 grouped —— 筛选复位后那是旧值
-        val byStatus = store.itemsInSpace(Spaces.ALL)
-            .filter { it.repeatEnabled == target.repeatEnabled }
-            .groupBy { store.statusOf(it) }
-        var flat = -1
-        var acc = 0
-        for (s in ExpiryStatus.entries) {
-            val list = byStatus[s] ?: continue
-            val idx = list.indexOfFirst { it.id == id }
-            if (idx >= 0) {
-                flat = acc + 1 + idx
-                break
-            }
-            acc += 1 + list.size
+        // ② 筛选归位，保证物品可见；列表模式跟随物品类型。
+        // 只在真的要变时写并返回：写入会触发 listSlots 重建 → 本 effect 按新列表重启，
+        // 此时读到的 layoutInfo 一定属于归位后的新列表
+        var changed = false
+        if (store.itemsInSpace(filter.space).none { it.id == id }) {
+            filter.space = Spaces.ALL
+            changed = true
         }
+        if (filter.keyword.isNotEmpty()) {
+            filter.keyword = ""
+            changed = true
+        }
+        if (filter.category != HomeFilterState.ALL) {
+            filter.category = HomeFilterState.ALL
+            changed = true
+        }
+        val wantMode = if (target.repeatEnabled) HomeFilterState.MODE_CYCLE
+        else HomeFilterState.MODE_COUNTDOWN
+        if (filter.listMode != wantMode) {
+            filter.listMode = wantMode
+            changed = true
+        }
+        if (changed) return@LaunchedEffect
+        // ③ 按当前 slots（与渲染同源）查平铺下标
+        val flat = listSlots.indexOfFirst { it is HomeSlot.Row && it.item.id == id }
         if (flat < 0) {
             onLocateDone()
             return@LaunchedEffect
         }
-        // 4. 等列表真实测量出足够条目（冷启动首帧前 totalItemsCount 是 0）
-        var guard = 0
-        while (listState.layoutInfo.totalItemsCount <= flat && guard < 90) {
-            kotlinx.coroutines.delay(16)
-            guard++
+        // 等列表真实测量出足够条目（冷启动首帧前 totalItemsCount 是 0），最多等 5s
+        withTimeoutOrNull(5000) {
+            snapshotFlow { listState.layoutInfo.totalItemsCount }.first { it > flat }
         }
         listState.animateScrollToItem(flat)
+        // 落地校验：行有稳定 key（item.id），确认目标行真的进了视口，否则补滚一次
+        if (listState.layoutInfo.visibleItemsInfo.none { it.key == id }) {
+            listState.animateScrollToItem(flat)
+        }
+        // 收尾（同步完成，期间无挂起点，不会被自身 key 重启打断）；高亮由上方计时器消退
         highlightId = id
-        kotlinx.coroutines.delay(1600)
-        highlightId = null
         onLocateDone()
     }
 
@@ -614,52 +670,52 @@ fun HomeScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
                 // ---------------------------------------------- 列表 / 空态
-                if (filtered.isEmpty()) {
-                    // 空态与列表共用同一套进场动画，切到没有记录的分类时同样有「翻过去了」的反馈
-                    item(key = "empty") {
-                        Box(
-                            Modifier
-                                .fillMaxWidth()
-                                .fillParentMaxHeight(0.66f),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Box(
-                                    Modifier
-                                        .size(64.dp)
-                                        .background(
-                                            MaterialTheme.colorScheme.surfaceVariant, CircleShape,
-                                        ),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Icon(
-                                        Icons.Filled.DateRange,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.outline,
-                                        modifier = Modifier.size(28.dp),
-                                    )
-                                }
-                                Spacer(Modifier.height(12.dp))
-                                Text(
-                                    if (!state.loaded) "加载中…"
-                                    else if (isCycleMode) "暂无循环任务" else "暂无倒计时物品",
-                                    style = MaterialTheme.typography.titleMedium,
-                                )
-                                if (state.loaded) {
-                                    Spacer(Modifier.height(4.dp))
+                // 按 slots 单源逐条发射：与定位下标共用同一份列表结构（见 listSlots 注释）。
+                // 空态与列表共用同一套进场动画，切到没有记录的分类时同样有「翻过去了」的反馈
+                listSlots.forEach { slot ->
+                    when (slot) {
+                        is HomeSlot.Empty -> item(key = "empty") {
+                            Box(
+                                Modifier
+                                    .fillMaxWidth()
+                                    .fillParentMaxHeight(0.66f),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Box(
+                                        Modifier
+                                            .size(64.dp)
+                                            .background(
+                                                MaterialTheme.colorScheme.surfaceVariant, CircleShape,
+                                            ),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            Icons.Filled.DateRange,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.outline,
+                                            modifier = Modifier.size(28.dp),
+                                        )
+                                    }
+                                    Spacer(Modifier.height(12.dp))
                                     Text(
-                                        if (isCycleMode) "点底部 + 添加，并在编辑页打开「循环任务」"
-                                        else "点底部 + 添加第一件物品",
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        if (!state.loaded) "加载中…"
+                                        else if (isCycleMode) "暂无循环任务" else "暂无倒计时物品",
+                                        style = MaterialTheme.typography.titleMedium,
                                     )
+                                    if (state.loaded) {
+                                        Spacer(Modifier.height(4.dp))
+                                        Text(
+                                            if (isCycleMode) "点底部 + 添加，并在编辑页打开「循环任务」"
+                                            else "点底部 + 添加第一件物品",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
                                 }
                             }
                         }
-                    }
-                } else {
-                    grouped.forEach { (status, items) ->
-                        item(key = "header_${status.name}") {
+                        is HomeSlot.Header -> item(key = "header_${slot.status.name}") {
                             Row(
                                 Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -667,24 +723,24 @@ fun HomeScreen(
                                 Box(
                                     Modifier
                                         .size(8.dp)
-                                        .background(hexColor(status.color), CircleShape),
+                                        .background(hexColor(slot.status.color), CircleShape),
                                 )
                                 Spacer(Modifier.width(6.dp))
                                 Text(
-                                    status.label,
+                                    slot.status.label,
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                                 Spacer(Modifier.weight(1f))
                                 Text(
-                                    "${items.size}",
+                                    "${slot.count}",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         }
-                        items(items.size, key = { items[it].id }) { index ->
-                            val item = items[index]
+                        is HomeSlot.Row -> item(key = slot.item.id) {
+                            val item = slot.item
                             // 新增/删除/移动时条目自带位移动画，接近流体动效的连续感。
                             // 但不要淡出：切分类时整批行会同时消失，消失动画会让旧行在
                             // 卡片之间的空隙里多留一会儿（表现为上一屏的行「残留」）
