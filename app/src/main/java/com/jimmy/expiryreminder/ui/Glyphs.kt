@@ -100,3 +100,48 @@ fun ArchiveGlyph(
         )
     }
 }
+
+/**
+ * 保存/下载图标（向下的箭头落到横线上）。
+ *
+ * `material-icons-core` 没有 Download，与 [CameraGlyph]/[ArchiveGlyph] 一样直接画，
+ * 不引 `material-icons-extended`（会显著增大 APK）。纯单色，无挖空：
+ * 箭头杆 + 箭头两翼 + 底部托盘。
+ */
+@Composable
+fun DownloadGlyph(
+    color: Color,
+    modifier: Modifier = Modifier,
+) {
+    Canvas(modifier) {
+        val s = size.minDimension
+        val stroke = s * 0.085f
+        // 竖杆
+        drawLine(
+            color = color,
+            start = Offset(s * 0.5f, s * 0.16f),
+            end = Offset(s * 0.5f, s * 0.62f),
+            strokeWidth = stroke,
+        )
+        // 箭头两翼
+        drawLine(
+            color = color,
+            start = Offset(s * 0.28f, s * 0.42f),
+            end = Offset(s * 0.5f, s * 0.64f),
+            strokeWidth = stroke,
+        )
+        drawLine(
+            color = color,
+            start = Offset(s * 0.72f, s * 0.42f),
+            end = Offset(s * 0.5f, s * 0.64f),
+            strokeWidth = stroke,
+        )
+        // 底部托盘
+        drawLine(
+            color = color,
+            start = Offset(s * 0.18f, s * 0.80f),
+            end = Offset(s * 0.82f, s * 0.80f),
+            strokeWidth = stroke,
+        )
+    }
+}

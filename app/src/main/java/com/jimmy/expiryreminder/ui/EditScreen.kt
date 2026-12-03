@@ -59,10 +59,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Snackbar
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -271,20 +267,10 @@ fun EditScreen(
     var nameCandidates by remember { mutableStateOf(prefill?.nameCandidates.orEmpty()) }
     var dateCandidates by remember { mutableStateOf(prefill?.dateCandidates.orEmpty()) }
 
-    // 未填项/图片读取错误统一走「自动消失」的底部提示，不再占用页面顶部空间
-    val snackbar = remember { SnackbarHostState() }
-    // 提示分两色：校验失败用错误色，识别完成这类正常反馈用普通色，避免「完成」也显红
-    var snackbarIsError by remember { mutableStateOf(true) }
-    fun showMessage(msg: String, isError: Boolean) {
-        snackbarIsError = isError
-        scope.launch {
-            // 连续点击保存时不排队，直接用最新提示覆盖
-            snackbar.currentSnackbarData?.dismiss()
-            snackbar.showSnackbar(message = msg, duration = SnackbarDuration.Short)
-        }
-    }
-    fun showError(msg: String) = showMessage(msg, isError = true)
-    fun showInfo(msg: String) = showMessage(msg, isError = false)
+    // 未填项/图片读取错误统一走全站顶部提示（独立 Window，页面内不再持有 SnackbarHost）
+    val toast = rememberAppToast()
+    fun showError(msg: String) = toast.show(msg, isError = true)
+    fun showInfo(msg: String) = toast.show(msg, isError = false)
     val scrollState = rememberScrollState()
 
     // 备注框是多行且靠下：输入法弹出时 imePadding 只收缩布局，不会自动把焦点框滚进视口，
@@ -504,7 +490,7 @@ fun EditScreen(
         }
     }
 
-    // 保存：校验 -> 组装 -> 入库；提示走底部 Snackbar，同时把视线滚回顶部
+    // 保存：校验 -> 组装 -> 入库；提示走全站顶部 Toast，同时把视线滚回顶部
     fun save() {
         val finalName = name.trim()
         if (finalName.isEmpty()) {
@@ -714,6 +700,13 @@ fun EditScreen(
                                                     .background(hexColor(store.spaceColorOf(spaceId)), CircleShape),
                                             )
                                         },
+                                        trailing = {
+                                            Icon(
+                                                Icons.Filled.KeyboardArrowDown, contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                        },
                                         onClick = { spaceMenu = true },
                                         modifier = Modifier.fillMaxWidth(),
                                     )
@@ -772,6 +765,13 @@ fun EditScreen(
                                                     ),
                                             )
                                         },
+                                        trailing = {
+                                            Icon(
+                                                Icons.Filled.KeyboardArrowDown, contentDescription = null,
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                        },
                                         onClick = { categoryMenu = true },
                                         modifier = Modifier.fillMaxWidth(),
                                     )
@@ -818,6 +818,7 @@ fun EditScreen(
                                 candidates = dateCandidates,
                                 productionDate = productionDate,
                                 expireAt = expireAt,
+                                repeatMode = repeatEnabled,
                                 onFill = { candidate, asProductionDate ->
                                     if (asProductionDate) {
                                         productionDate = candidate.isoDate
@@ -899,11 +900,21 @@ fun EditScreen(
                             Column(Modifier.weight(1f)) {
                                 FieldLabel(
                                     if (repeatEnabled) "上次完成日" else "生产日期",
-                                    optional = true,
+                                    optional = !repeatEnabled,
                                     ocrBadge = productionFromOcr,
                                 )
                                 SelectBox(
                                     text = productionDate.ifEmpty { "选择日期" },
+                                    trailing = if (productionDate.isNotEmpty()) {
+                                        {
+                                            DateClearButton(
+                                                onClick = {
+                                                    productionDate = ""
+                                                    productionFromOcr = false
+                                                },
+                                            )
+                                        }
+                                    } else null,
                                     onClick = {
                                         datePickerTarget = "production"
                                         pickerDate = runCatching { LocalDate.parse(productionDate) }
@@ -921,7 +932,7 @@ fun EditScreen(
                                     Column(Modifier.weight(0.55f)) {
                                         FieldLabel(
                                             if (repeatEnabled) "周期" else "有效期",
-                                            optional = true,
+                                            optional = !repeatEnabled,
                                             ocrBadge = shelfLifeFromOcr,
                                         )
                                         InputBox(
@@ -930,7 +941,7 @@ fun EditScreen(
                                                 shelfLifeText = it.filter { c -> c.isDigit() }.take(5)
                                                 shelfLifeFromOcr = false
                                             },
-                                            placeholder = "选填",
+                                            placeholder = if (repeatEnabled) "必填" else "选填",
                                             fixedHeight = 44.dp,
                                             modifier = Modifier.fillMaxWidth(),
                                             showClear = true,
@@ -1011,6 +1022,19 @@ fun EditScreen(
                                                 modifier = Modifier.size(16.dp),
                                             )
                                         },
+                                        trailing = if (expireAt.isNotEmpty()) {
+                                            {
+                                                DateClearButton(
+                                                    onClick = {
+                                                        // 清空即置手填态留空，避免自动推算立刻补回；
+                                                        // 生产日期+有效期有值时，下方会显示「恢复自动推算」入口
+                                                        expireAt = ""
+                                                        manualExpire = true
+                                                        expireFromOcr = false
+                                                    },
+                                                )
+                                            }
+                                        } else null,
                                         onClick = {
                                             datePickerTarget = "expire"
                                             pickerDate = runCatching { LocalDate.parse(expireAt) }
@@ -1030,19 +1054,23 @@ fun EditScreen(
                                 )
                             }
                         }
-                        // 剩余天数提示只在日期已填时出现；没填时这行纯属占位，删掉省一行
-                        if (expireAt.isNotEmpty()) {
+                        // 剩余天数提示 +「恢复自动推算」入口。
+                        // 可推算 = 非循环 && 生产日期与有效期都非空（用户清空到期日期后即落此态）。
+                        // 有到期日：左侧显示剩余天数；空到期日但可推算：显示「恢复自动推算」按钮。
+                        val canAutoRecalc = !repeatEnabled && productionDate.isNotEmpty() &&
+                            (shelfLifeText.toIntOrNull() ?: 0) > 0
+                        if (expireAt.isNotEmpty() || (canAutoRecalc && manualExpire)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    if (repeatEnabled) "本周期${Dates.describeRemaining(expireAt)}"
-                                    else Dates.describeRemaining(expireAt),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                                if (!repeatEnabled && manualExpire && productionDate.isNotEmpty() &&
-                                    (shelfLifeText.toIntOrNull() ?: 0) > 0
-                                ) {
-                                    Spacer(Modifier.weight(1f))
+                                if (expireAt.isNotEmpty()) {
+                                    Text(
+                                        if (repeatEnabled) "本周期${Dates.describeRemaining(expireAt)}"
+                                        else Dates.describeRemaining(expireAt),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                if (canAutoRecalc && manualExpire) {
+                                    if (expireAt.isNotEmpty()) Spacer(Modifier.weight(1f))
                                     Text(
                                         "恢复自动推算",
                                         style = MaterialTheme.typography.bodySmall,
@@ -1271,6 +1299,11 @@ fun EditScreen(
                                 Box(
                                     Modifier
                                         .clip(RoundedCornerShape(12.dp))
+                                        // 边框与主页缩略图同款（1dp outline）
+                                        .border(
+                                            1.dp, MaterialTheme.colorScheme.outline,
+                                            RoundedCornerShape(12.dp),
+                                        )
                                         .onGloballyPositioned { coords ->
                                             val pos = coords.positionInWindow()
                                             thumbOrigins[imgIndex] = ImageOrigin(
@@ -1344,26 +1377,6 @@ fun EditScreen(
             }
         }
 
-        // 底部浮层提示：贴在保存栏上方，几秒后自动消失，不占页面高度
-        SnackbarHost(
-            hostState = snackbar,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .imePadding()
-                .padding(horizontal = 12.dp, vertical = 6.dp)
-                .padding(bottom = 92.dp),
-        ) { data ->
-            Snackbar(
-                snackbarData = data,
-                shape = RoundedCornerShape(10.dp),
-                containerColor = if (snackbarIsError) MaterialTheme.colorScheme.errorContainer
-                else MaterialTheme.colorScheme.secondaryContainer,
-                contentColor = if (snackbarIsError) MaterialTheme.colorScheme.onErrorContainer
-                else MaterialTheme.colorScheme.onSecondaryContainer,
-                dismissActionContentColor = if (snackbarIsError) MaterialTheme.colorScheme.onErrorContainer
-                else MaterialTheme.colorScheme.onSecondaryContainer,
-            )
-        }
     }
 
     if (showDatePicker) {
@@ -1389,7 +1402,11 @@ fun EditScreen(
                 ) {
                     Column(Modifier.padding(horizontal = 20.dp, vertical = 20.dp)) {
                         Text(
-                            if (datePickerTarget == "production") "选择生产日期" else "选择到期日期",
+                            if (datePickerTarget == "production") {
+                                // 循环模式下这个字段叫「上次完成日」，弹窗标题跟着字段名走，
+                                // 否则用户打开弹窗看到「生产日期」会怀疑填错了地方
+                                if (repeatEnabled) "选择上次完成日" else "选择生产日期"
+                            } else "选择到期日期",
                             style = MaterialTheme.typography.headlineSmall,
                             modifier = Modifier.padding(horizontal = 4.dp),
                         )
@@ -1884,6 +1901,8 @@ private fun DateCandidateList(
     candidates: List<DateCandidate>,
     productionDate: String,
     expireAt: String,
+    /** 循环模式：到期日由「上次完成日 + 周期」推导，候选不再提供「填为到期」入口。 */
+    repeatMode: Boolean = false,
     onFill: (candidate: DateCandidate, asProductionDate: Boolean) -> Unit,
 ) {
     Column(
@@ -1910,25 +1929,30 @@ private fun DateCandidateList(
             for (candidate in candidates) {
                 // 同一个日期可能两张图里都被认出来，后缀讲清它现在落在哪个字段
                 val filledAs = when (candidate.isoDate) {
-                    productionDate -> "→ 生产日期"
-                    expireAt -> "→ 到期日期"
+                    productionDate -> if (repeatMode) "→ 上次完成日" else "→ 生产日期"
+                    expireAt -> if (repeatMode) "→ 本周期到期" else "→ 到期日期"
                     else -> null
                 }
                 val adopted = filledAs != null
                 // 识别阶段判不出角色：把「填到哪」交给用户决定
                 val needsChoice = candidate.role == DateRole.unknown
+                // 循环模式下到期日是推导值，包装上的到期日期没有可去的字段，置灰不可点
+                val expireDisabled = repeatMode && candidate.role == DateRole.expire
                 var menuOpen by remember(candidate) { mutableStateOf(false) }
                 Box {
                     Surface(
                         shape = RoundedCornerShape(8.dp),
-                        color = if (adopted) MaterialTheme.colorScheme.tertiary.copy(alpha = 0.28f)
-                        else MaterialTheme.colorScheme.surface,
+                        color = when {
+                            adopted -> MaterialTheme.colorScheme.tertiary.copy(alpha = 0.28f)
+                            expireDisabled -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)
+                            else -> MaterialTheme.colorScheme.surface
+                        },
                         border = androidx.compose.foundation.BorderStroke(
                             if (adopted) 1.5.dp else 1.dp,
                             if (adopted) MaterialTheme.colorScheme.tertiary
-                            else MaterialTheme.colorScheme.outline,
+                            else MaterialTheme.colorScheme.outlineVariant,
                         ),
-                        modifier = Modifier.clickable {
+                        modifier = Modifier.clickable(enabled = !expireDisabled) {
                             when {
                                 needsChoice -> menuOpen = true
                                 candidate.role == DateRole.produce -> onFill(candidate, true)
@@ -1948,6 +1972,8 @@ private fun DateCandidateList(
                             Text(
                                 "${candidate.isoDate} ${candidate.role.label}",
                                 style = MaterialTheme.typography.labelMedium,
+                                color = if (expireDisabled) MaterialTheme.colorScheme.onSurfaceVariant
+                                else MaterialTheme.colorScheme.onSurface,
                             )
                             if (filledAs != null) {
                                 Text(
@@ -1973,19 +1999,21 @@ private fun DateCandidateList(
                         shape = RoundedCornerShape(12.dp),
                     ) {
                         DropdownMenuItem(
-                            text = { Text("填为生产日期") },
+                            text = { Text(if (repeatMode) "填为上次完成日" else "填为生产日期") },
                             onClick = {
                                 menuOpen = false
                                 onFill(candidate, true)
                             },
                         )
-                        DropdownMenuItem(
-                            text = { Text("填为到期日期") },
-                            onClick = {
-                                menuOpen = false
-                                onFill(candidate, false)
-                            },
-                        )
+                        if (!repeatMode) {
+                            DropdownMenuItem(
+                                text = { Text("填为到期日期") },
+                                onClick = {
+                                    menuOpen = false
+                                    onFill(candidate, false)
+                                },
+                            )
+                        }
                     }
                 }
             }
@@ -2049,14 +2077,23 @@ private fun ImageSortDialog(
                                 DraftImage(
                                     file = file,
                                     size = 42.dp,
-                                    modifier = Modifier.clip(RoundedCornerShape(8.dp)),
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .border(
+                                            1.dp, MaterialTheme.colorScheme.outline,
+                                            RoundedCornerShape(8.dp),
+                                        ),
                                 )
                             } else {
                                 Box(
                                     Modifier
                                         .size(42.dp)
                                         .clip(RoundedCornerShape(8.dp))
-                                        .background(MaterialTheme.colorScheme.surfaceVariant),
+                                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                                        .border(
+                                            1.dp, MaterialTheme.colorScheme.outline,
+                                            RoundedCornerShape(8.dp),
+                                        ),
                                 )
                             }
                             Spacer(Modifier.width(10.dp))
@@ -2181,14 +2218,23 @@ private fun ReRecognizeDialog(
                             DraftImage(
                                 file = file,
                                 size = 38.dp,
-                                modifier = Modifier.clip(RoundedCornerShape(8.dp)),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .border(
+                                        1.dp, MaterialTheme.colorScheme.outline,
+                                        RoundedCornerShape(8.dp),
+                                    ),
                             )
                         } else {
                             Box(
                                 Modifier
                                     .size(38.dp)
                                     .clip(RoundedCornerShape(8.dp))
-                                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                                    .background(MaterialTheme.colorScheme.surfaceVariant)
+                                    .border(
+                                        1.dp, MaterialTheme.colorScheme.outline,
+                                        RoundedCornerShape(8.dp),
+                                    ),
                             )
                         }
                         Spacer(Modifier.width(10.dp))
@@ -2245,6 +2291,28 @@ private fun SelectBox(
                 it()
             }
         }
+    }
+}
+
+/**
+ * 日期选择框右侧的清空小叉：与输入框的清空按钮同一套视觉（32dp 触摸盒 + 16dp 叉）。
+ * 放在 [SelectBox] 的 trailing 插槽里，点击由内层 clickable 消费，不会穿透去弹日期选择器。
+ */
+@Composable
+private fun DateClearButton(onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(32.dp)
+            .clip(CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            Icons.Filled.Close,
+            contentDescription = "清空日期",
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.size(16.dp),
+        )
     }
 }
 

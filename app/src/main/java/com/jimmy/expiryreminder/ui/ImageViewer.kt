@@ -2,7 +2,10 @@
 
 package com.jimmy.expiryreminder.ui
 
+import android.Manifest
 import android.graphics.BitmapFactory
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
@@ -64,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import com.jimmy.expiryreminder.core.GallerySaver
 import com.jimmy.expiryreminder.core.ImageStore
 import com.jimmy.expiryreminder.core.normalizeImagePath
 import kotlinx.coroutines.Dispatchers
@@ -127,6 +131,7 @@ fun ImageViewerOverlay(
 ) {
     var minimizing by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
+    val toast = rememberAppToast()
 
     // 跟手关闭的拖拽状态：位移（横向阻尼后）与比例（0..1，驱动压暗/缩小/背景淡出）
     var dragOffset by remember { mutableStateOf(Offset.Zero) }
@@ -243,6 +248,47 @@ fun ImageViewerOverlay(
                 initialPage = initialIndex.coerceIn(0, (count - 1).coerceAtLeast(0)),
                 pageCount = { count },
             )
+
+            // 保存到相册：API 26–28 需先申请 WRITE_EXTERNAL_STORAGE，29+ 免权限。
+            val context = LocalContext.current
+            var saving by remember { mutableStateOf(false) }
+
+            // 纯保存（权限已就绪）；launcher 回调与直接点击都走这里。
+            fun doSave() {
+                if (saving) return
+                val path = paths.getOrNull(pagerState.currentPage) ?: return
+                val safe = normalizeImagePath(path)
+                if (safe.isEmpty()) return
+                val file = ImageStore.imageFile(context, safe)
+                if (!file.exists()) return
+                saving = true
+                scope.launch {
+                    val result = GallerySaver.save(context, file)
+                    saving = false
+                    val msg = when (result) {
+                        GallerySaver.Result.Success -> "已保存到相册"
+                        GallerySaver.Result.Failed -> "保存失败"
+                        GallerySaver.Result.NeedPermission -> "需要存储权限才能保存"
+                    }
+                    toast.show(msg, isError = result != GallerySaver.Result.Success)
+                }
+            }
+
+            val saveLauncher = rememberLauncherForActivityResult(
+                ActivityResultContracts.RequestPermission(),
+            ) { granted ->
+                if (granted) doSave()
+                else toast.show("需要存储权限才能保存", isError = true)
+            }
+
+            fun onSaveClick() {
+                if (GallerySaver.needsPermission(context)) {
+                    saveLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                } else {
+                    doSave()
+                }
+            }
+
             HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
                 ViewerPage(
                     path = paths[page],
@@ -288,6 +334,29 @@ fun ImageViewerOverlay(
                         tint = Color.White,
                         modifier = Modifier.size(22.dp),
                     )
+                }
+                // 右上角保存按钮：与关闭按钮对称，把当前这张图写进相册
+                Box(
+                    Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(12.dp)
+                        .size(40.dp)
+                        .clip(RoundedCornerShape(50))
+                        .background(Color(0x99000000))
+                        .clickable(enabled = !saving) { onSaveClick() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    if (saving) {
+                        CircularProgressIndicator(
+                            modifier = Modifier.size(22.dp), strokeWidth = 2.dp,
+                            color = Color.White,
+                        )
+                    } else {
+                        DownloadGlyph(
+                            color = Color.White,
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
                 }
                 if (count > 1) {
                     Text(

@@ -36,6 +36,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="start|center_vertical"
+                android:layout_marginEnd="96dp"
                 android:orientation="horizontal"
                 android:gravity="center_vertical">
 
@@ -60,13 +61,26 @@
                     android:textSize="10dp" />
             </LinearLayout>
 
-            <!-- 相机键与新增键锚定右侧；底色与图标色由 Provider 按主题设置 -->
+            <!-- 天/日切换 + 相机键 + 新增键锚定右侧；底色与字/图标色由 Provider 按主题设置 -->
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="end|center_vertical"
                 android:orientation="horizontal"
                 android:gravity="center_vertical">
+
+                <TextView
+                    android:id="@+id/widget_mode"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginEnd="8dp"
+                    android:background="@drawable/widget_cam_bg_light"
+                    android:gravity="center"
+                    android:includeFontPadding="false"
+                    android:text="天"
+                    android:textColor="#FFFFFF"
+                    android:textSize="10dp"
+                    android:textStyle="bold" />
 
                 <ImageView
                     android:id="@+id/widget_camera"

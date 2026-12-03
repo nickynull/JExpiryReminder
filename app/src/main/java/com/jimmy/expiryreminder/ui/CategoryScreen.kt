@@ -1,6 +1,5 @@
 package com.jimmy.expiryreminder.ui
 
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -84,6 +83,7 @@ fun CategoryScreen(onBack: () -> Unit) {
     val store = ExpiryStore.get()
     val state by store.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val toast = rememberAppToast()
     // store.categoryOptions() 读的是 StateFlow.value，Compose 观察不到这次读取，
     // 所以必须把派生结果挂在「收集到的 state」上重算：新增/改色/删除分类后列表才会立刻刷新
     val options = remember(state) { store.categoryOptions() }
@@ -169,11 +169,7 @@ fun CategoryScreen(onBack: () -> Unit) {
                 onRename = { renameFor = it },
                 onDelete = { cat, usage ->
                     if (usage > 0) {
-                        Toast.makeText(
-                            context,
-                            "「${cat.label}」下还有 $usage 件物品，先移走再删除",
-                            Toast.LENGTH_SHORT,
-                        ).show()
+                        toast.show("「${cat.label}」下还有 $usage 件物品，先移走再删除", isError = true)
                     } else {
                         pendingDelete = cat
                     }
@@ -259,11 +255,7 @@ fun CategoryScreen(onBack: () -> Unit) {
                         // 数据层再兜一次：分类下若有物品会返回 false
                         val ok = store.removeCategory(context, cat.id)
                         if (!ok) {
-                            Toast.makeText(
-                                context,
-                                "「${cat.label}」下还有物品，无法删除",
-                                Toast.LENGTH_SHORT,
-                            ).show()
+                            toast.show("「${cat.label}」下还有物品，无法删除", isError = true)
                         }
                     }
                 }) { Text("删除", color = MaterialTheme.colorScheme.error) }
@@ -403,11 +395,7 @@ fun CategoryScreen(onBack: () -> Unit) {
                                     when (store.resetCategoryLabel(context, cat.id)) {
                                         null -> {
                                             renameFor = null
-                                            Toast.makeText(
-                                                context,
-                                                "已恢复为「$defaultLabel」",
-                                                Toast.LENGTH_SHORT,
-                                            ).show()
+                                            toast.show("已恢复为「$defaultLabel」")
                                         }
                                         // 默认名被别的分类占用了，只能提示，不能强行改回去
                                         CategoryNameError.duplicate ->

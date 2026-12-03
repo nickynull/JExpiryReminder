@@ -3,7 +3,6 @@
 
 package com.jimmy.expiryreminder.ui
 
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
@@ -104,6 +103,7 @@ fun ArchiveScreen(
     val store = ExpiryStore.get()
     val state by store.state.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val toast = rememberAppToast()
 
     var spaceMenuOpen by remember { mutableStateOf(false) }
     var categoryMenuOpen by remember { mutableStateOf(false) }
@@ -206,9 +206,7 @@ fun ArchiveScreen(
                             store.setItemsArchived(context, ids, false)
                             selectMode = false
                             selected = emptySet()
-                            Toast.makeText(
-                                context, "已调回 $count 件", Toast.LENGTH_SHORT,
-                            ).show()
+                            toast.show("已调回 $count 件")
                         }
                     })
                     SelectionAction("删除", selected.isNotEmpty(), onClick = {
@@ -690,9 +688,7 @@ fun ArchiveScreen(
                             ReminderService.cancelNotificationsFor(context, listOf(target.id))
                         } else {
                             store.setItemsArchived(context, listOf(target.id), false)
-                            Toast.makeText(
-                                context, "已调回「${target.name}」", Toast.LENGTH_SHORT,
-                            ).show()
+                            toast.show("已调回「${target.name}」")
                         }
                     }
                 }) {

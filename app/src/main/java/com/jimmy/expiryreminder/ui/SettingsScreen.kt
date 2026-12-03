@@ -44,8 +44,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -111,7 +109,7 @@ fun SettingsScreen(onBack: () -> Unit, onTransfer: () -> Unit) {
     val liveUpdateEnabled by settings.liveUpdateEnabled.collectAsStateWithLifecycle()
     val hideNotificationDetail by settings.hideNotificationDetail.collectAsStateWithLifecycle()
     val fontScale by settings.fontScale.collectAsStateWithLifecycle()
-    val snackbar = remember { SnackbarHostState() }
+    val toast = rememberAppToast()
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
 
@@ -170,9 +168,9 @@ fun SettingsScreen(onBack: () -> Unit, onTransfer: () -> Unit) {
             scope.launch(Dispatchers.IO) {
                 try {
                     Backup.exportTo(context, uri, store)
-                    snackbar.showSnackbar("备份已导出")
+                    toast.show("备份已导出")
                 } catch (e: Exception) {
-                    snackbar.showSnackbar("导出失败：${e.message}")
+                    toast.show("导出失败：${e.message}", isError = true)
                 }
             }
         }
@@ -198,9 +196,9 @@ fun SettingsScreen(onBack: () -> Unit, onTransfer: () -> Unit) {
                         try {
                             val payload = Backup.parseFrom(context, target)
                             val result = Backup.applyBackup(context, store, payload, Backup.ImportMode.merge)
-                            snackbar.showSnackbar("合并完成：备份 ${result.replacedItems} 件，现有 ${result.totalItems} 件")
+                            toast.show("合并完成：备份 ${result.replacedItems} 件，现有 ${result.totalItems} 件")
                         } catch (e: Exception) {
-                            snackbar.showSnackbar("导入失败：${e.message}")
+                            toast.show("导入失败：${e.message}", isError = true)
                         }
                     }
                 }) { Text("合并") }
@@ -213,9 +211,9 @@ fun SettingsScreen(onBack: () -> Unit, onTransfer: () -> Unit) {
                         try {
                             val payload = Backup.parseFrom(context, target)
                             val result = Backup.applyBackup(context, store, payload, Backup.ImportMode.replace)
-                            snackbar.showSnackbar("覆盖完成：共 ${result.totalItems} 件")
+                            toast.show("覆盖完成：共 ${result.totalItems} 件")
                         } catch (e: Exception) {
-                            snackbar.showSnackbar("导入失败：${e.message}")
+                            toast.show("导入失败：${e.message}", isError = true)
                         }
                     }
                 }) { Text("覆盖") }
@@ -224,7 +222,6 @@ fun SettingsScreen(onBack: () -> Unit, onTransfer: () -> Unit) {
     }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),
@@ -462,7 +459,7 @@ fun SettingsScreen(onBack: () -> Unit, onTransfer: () -> Unit) {
                     TextButton(onClick = {
                         ExpiryWidgetBase.refreshAll(context)
                         ExpiryWidgetCalendar.refreshAll(context)
-                        scope.launch { snackbar.showSnackbar("桌面小组件已刷新") }
+                        toast.show("桌面小组件已刷新")
                     }) { Text("刷新") }
                 },
             )
@@ -545,7 +542,7 @@ fun SettingsScreen(onBack: () -> Unit, onTransfer: () -> Unit) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         IconButton(onClick = {
                             clipboard.setText(AnnotatedString(GITHUB_URL))
-                            scope.launch { snackbar.showSnackbar("项目地址已复制") }
+                            toast.show("项目地址已复制")
                         }) {
                             Icon(CopyIcon, contentDescription = "复制项目地址")
                         }
@@ -688,7 +685,7 @@ fun SettingsScreen(onBack: () -> Unit, onTransfer: () -> Unit) {
                         ReminderService.syncScheduled(
                             context, store, notifyEnabled, notifyTime, useAlarmClock, liveUpdateEnabled,
                         )
-                        snackbar.showSnackbar("已清空全部物品")
+                        toast.show("已清空全部物品")
                     }
                 }) { Text("清空", color = MaterialTheme.colorScheme.error) }
             },
@@ -721,7 +718,7 @@ fun SettingsScreen(onBack: () -> Unit, onTransfer: () -> Unit) {
                     TextButton(onClick = {
                         ReminderService.repostLiveSummary(context, store, liveUpdateEnabled)
                         reliabilityTick++
-                        scope.launch { snackbar.showSnackbar("已重新发布到期汇总") }
+                        toast.show("已重新发布到期汇总")
                     }) { Text("重发") }
                     TextButton(onClick = { showLiveDetail = false }) { Text("知道了") }
                 }

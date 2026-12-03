@@ -32,6 +32,18 @@
             android:textColor="#E6A23C"
             android:textSize="10dp" />
 
+        <TextView
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/widget_cam_bg_light"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:text="天"
+            android:textColor="#FFFFFF"
+            android:textSize="10dp"
+            android:textStyle="bold" />
+
         <ImageView
             android:layout_width="24dp"
             android:layout_height="24dp"
@@ -92,7 +104,7 @@
             android:maxLines="1"
             android:text="已过期 3 天"
             android:textColor="#F56C6C"
-            android:textSize="12dp"
+            android:textSize="10dp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -133,7 +145,7 @@
             android:maxLines="1"
             android:text="还有 3 天"
             android:textColor="#E6A23C"
-            android:textSize="12dp"
+            android:textSize="10dp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -174,7 +186,7 @@
             android:maxLines="1"
             android:text="还有 18 天"
             android:textColor="#409EFF"
-            android:textSize="12dp"
+            android:textSize="10dp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -215,7 +227,7 @@
             android:maxLines="1"
             android:text="还有 58 天"
             android:textColor="#67C23A"
-            android:textSize="12dp"
+            android:textSize="10dp"
             android:textStyle="bold" />
     </LinearLayout>
 </LinearLayout>

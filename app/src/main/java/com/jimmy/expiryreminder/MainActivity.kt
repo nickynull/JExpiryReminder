@@ -26,7 +26,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -48,6 +50,8 @@ import com.jimmy.expiryreminder.core.ExpiryStore
 import com.jimmy.expiryreminder.core.SettingsStore
 import com.jimmy.expiryreminder.notify.ReminderService
 import com.jimmy.expiryreminder.ui.AppTheme
+import com.jimmy.expiryreminder.ui.AppToastState
+import com.jimmy.expiryreminder.ui.LocalAppToast
 import com.jimmy.expiryreminder.ui.ArchiveScreen
 import com.jimmy.expiryreminder.ui.GestureExclusionStrip
 import com.jimmy.expiryreminder.ui.backDragGesture
@@ -183,6 +187,13 @@ class MainActivity : ComponentActivity() {
             }
 
             AppTheme(themeMode.name, fontScale) {
+                // 全站统一顶部提示：独立 Window 承载，盖在所有 Dialog 之上。
+                // state 跟随 Activity，页面通过 LocalAppToast 调用 show。
+                val toastState = remember { AppToastState(this@MainActivity) }
+                DisposableEffect(toastState) {
+                    onDispose { toastState.dispose() }
+                }
+                CompositionLocalProvider(LocalAppToast provides toastState) {
                 Surface {
                     var screen by rememberSaveable(stateSaver = ScreenSaver) {
                         // 冷启动首屏由启动 Intent 决定：小组件按钮、或长按图标的快捷方式。
@@ -511,6 +522,7 @@ class MainActivity : ComponentActivity() {
                         GestureExclusionStrip(Modifier.align(Alignment.CenterStart))
                     }
                 }
+                } // CompositionLocalProvider(LocalAppToast)
             }
         }
     }

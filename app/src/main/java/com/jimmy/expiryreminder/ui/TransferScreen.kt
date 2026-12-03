@@ -32,8 +32,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -90,7 +88,7 @@ fun TransferScreen(itemIds: List<String>, onBack: () -> Unit) {
     val syncState by manager.syncState.collectAsStateWithLifecycle()
     val syncOffer by manager.syncOffer.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
-    val snackbar = remember { SnackbarHostState() }
+    val toast = rememberAppToast()
 
     // 页面在传输服务就在；离开即关闭端口，配对 token 作废
     DisposableEffect(Unit) {
@@ -123,11 +121,8 @@ fun TransferScreen(itemIds: List<String>, onBack: () -> Unit) {
     var syncingPeer by remember { mutableStateOf<TransferManager.Peer?>(null) }
     var syncingPin by remember { mutableStateOf<String?>(null) }
 
-    fun showMessage(text: String) {
-        scope.launch {
-            snackbar.currentSnackbarData?.dismiss()
-            snackbar.showSnackbar(text)
-        }
+    fun showMessage(text: String, isError: Boolean = false) {
+        toast.show(text, isError = isError)
     }
 
     /** 按决定入库，并把结果拼成一句话提示。 */
@@ -152,7 +147,7 @@ fun TransferScreen(itemIds: List<String>, onBack: () -> Unit) {
 
     fun startSend(peer: TransferManager.Peer) {
         if (items.isEmpty()) {
-            showMessage("先回首页长按多选物品，再点「分享」")
+            showMessage("先回首页长按多选物品，再点「分享」", isError = true)
             return
         }
         val pin = manager.newPin()
@@ -165,7 +160,7 @@ fun TransferScreen(itemIds: List<String>, onBack: () -> Unit) {
             result.onSuccess { count ->
                 showMessage("已送达 $count 件，等待对方选择空间收录")
             }.onFailure { error ->
-                showMessage("发送失败：${error.message ?: "未知错误"}")
+                showMessage("发送失败：${error.message ?: "未知错误"}", isError = true)
             }
         }
     }
@@ -186,13 +181,12 @@ fun TransferScreen(itemIds: List<String>, onBack: () -> Unit) {
                         + "对方新增 ${outcome.peerAdded} / 更新 ${outcome.peerUpdated}",
                 )
             }.onFailure { error ->
-                showMessage("同步失败：${error.message ?: "未知错误"}")
+                showMessage("同步失败：${error.message ?: "未知错误"}", isError = true)
             }
         }
     }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent),

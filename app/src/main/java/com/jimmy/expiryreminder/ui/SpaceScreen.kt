@@ -1,6 +1,5 @@
 package com.jimmy.expiryreminder.ui
 
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -77,6 +76,7 @@ fun SpaceScreen(onBack: () -> Unit) {
     // 收集到的 state 变了才重算，否则新增/改名后列表不刷新（与分类管理页同一坑）
     val options = remember(state) { store.spaceOptions() }
     val scope = rememberCoroutineScope()
+    val toast = rememberAppToast()
     val listState = rememberLazyListState()
 
     var newLabel by remember { mutableStateOf("") }
@@ -309,7 +309,7 @@ fun SpaceScreen(onBack: () -> Unit) {
                             moved == 0 -> "已删除「${target.label}」"
                             else -> "已删除「${target.label}」，$moved 件物品已移到未分配"
                         }
-                        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+                        toast.show(message, isError = moved == null)
                     }
                 }) { Text("删除", color = MaterialTheme.colorScheme.error) }
             },

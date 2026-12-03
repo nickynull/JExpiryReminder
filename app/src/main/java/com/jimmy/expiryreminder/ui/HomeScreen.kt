@@ -6,7 +6,6 @@ package com.jimmy.expiryreminder.ui
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
@@ -267,6 +266,7 @@ fun HomeScreen(
     val liveUpdateEnabled by settings.liveUpdateEnabled.collectAsStateWithLifecycle()
     val statCards by settings.statCards.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
+    val toast = rememberAppToast()
 
     var selectMode by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf(setOf<String>()) }
@@ -718,16 +718,10 @@ fun HomeScreen(
                                         scope.launch {
                                             val next = store.completeCycle(context, item.id)
                                             if (next != null) {
-                                                Toast.makeText(
-                                                    context, "已完成本次，下次到期 $next",
-                                                    Toast.LENGTH_SHORT,
-                                                ).show()
+                                                toast.show("已完成本次，下次到期 $next")
                                             } else {
                                                 // 当天重复点击或无需推进：给出反馈而不是静默
-                                                Toast.makeText(
-                                                    context, "今天已经完成过本次了",
-                                                    Toast.LENGTH_SHORT,
-                                                ).show()
+                                                toast.show("今天已经完成过本次了")
                                             }
                                         }
                                     },
@@ -1242,11 +1236,7 @@ fun HomeScreen(
                     val moved = store.moveItemsToSpace(context, ids, spaceId)
                     selectMode = false
                     selected = emptySet()
-                    Toast.makeText(
-                        context,
-                        "已把 $moved 件移到「${store.spaceLabelOf(spaceId)}」",
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    toast.show("已把 $moved 件移到「${store.spaceLabelOf(spaceId)}」")
                 }
             },
             onDismiss = { batchSpaceDialog = false },
@@ -1264,11 +1254,7 @@ fun HomeScreen(
                     val changed = store.setItemsCategory(context, ids, categoryId)
                     selectMode = false
                     selected = emptySet()
-                    Toast.makeText(
-                        context,
-                        "已把 $changed 件改为「${store.categoryLabelOf(categoryId)}」",
-                        Toast.LENGTH_SHORT,
-                    ).show()
+                    toast.show("已把 $changed 件改为「${store.categoryLabelOf(categoryId)}」")
                 }
             },
             onDismiss = { batchCategoryDialog = false },
@@ -1291,9 +1277,7 @@ fun HomeScreen(
                         selected = emptySet()
                         // 归档的不该再留通知栏里那条提醒
                         ReminderService.cancelNotificationsFor(context, ids)
-                        Toast.makeText(
-                            context, "已归档 $changed 件物品", Toast.LENGTH_SHORT,
-                        ).show()
+                        toast.show("已归档 $changed 件物品")
                     }
                 }) { Text("归档") }
             },
@@ -1333,7 +1317,7 @@ fun HomeScreen(
                 shareSpaceDialog = false
                 val ids = store.itemsInSpace(spaceId).map { it.id }
                 if (ids.isEmpty()) {
-                    Toast.makeText(context, "该空间下没有可分享的物品", Toast.LENGTH_SHORT).show()
+                    toast.show("该空间下没有可分享的物品", isError = true)
                 } else {
                     onShare(ids)
                 }
@@ -1365,9 +1349,7 @@ fun HomeScreen(
                             store.removeItem(context, target.id)
                         } else {
                             store.setItemsArchived(context, listOf(target.id), true)
-                            Toast.makeText(
-                                context, "已归档「${target.name}」", Toast.LENGTH_SHORT,
-                            ).show()
+                            toast.show("已归档「${target.name}」")
                         }
                         // 删除/归档都不该再留通知栏里那条提醒
                         ReminderService.cancelNotificationsFor(context, listOf(target.id))

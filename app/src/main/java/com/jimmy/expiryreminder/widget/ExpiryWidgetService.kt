@@ -3,6 +3,7 @@ package com.jimmy.expiryreminder.widget
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
+import android.util.TypedValue
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 import com.jimmy.expiryreminder.MainActivity
@@ -27,10 +28,20 @@ class ExpiryWidgetService : RemoteViewsService() {
         /** 紧凑模式：小组件被拖小后换用 widget_item_compact 行布局。 */
         private var compact = false
 
+        /** 显示模式：false = 剩余倒计时，true = 到期日期（与日历组件共用全局开关）。 */
+        private var showDate = false
+
+        /**
+         * 上次直推整卡时的签名（模式+主题）：切模式/主题后即使数据未变，也须重建整卡直推，
+         * 否则按钮文字这类静态视图在 ColorOS 上不刷（见 ExpiryWidgetBase.pushViews）。
+         */
+        private var lastSig: String? = null
+
         override fun onCreate() = Unit
 
         override fun onDataSetChanged() {
             items = WidgetData.load(context).rows
+            showDate = WidgetPrefs.calendarShowDate(context)
             // 连接复用时工厂不重建，尺寸变化靠每次 onDataSetChanged 重读 AppWidgetOptions
             val id = intent.getIntExtra(
                 AppWidgetManager.EXTRA_APPWIDGET_ID,
@@ -42,6 +53,15 @@ class ExpiryWidgetService : RemoteViewsService() {
                 null
             }
             compact = ExpiryWidgetBase.isCompact(options)
+
+            // 与日历组件同一套机制：签名含模式与主题，重绑时若变化就直推整卡，
+            // 保证头部「天/日」按钮字样与列表行同源刷新。
+            val dark = WidgetTheme.isDark(context)
+            val sig = showDate.toString() + "|" + dark
+            if (id != AppWidgetManager.INVALID_APPWIDGET_ID && sig != lastSig) {
+                lastSig = sig
+                ExpiryWidgetBase.pushViews(context, id)
+            }
         }
 
         override fun onDestroy() {
@@ -60,7 +80,13 @@ class ExpiryWidgetService : RemoteViewsService() {
             rv.setTextViewText(R.id.widget_item_name, item.name)
             rv.setTextColor(R.id.widget_item_name, palette.name)
             if (!compact) {
-                rv.setTextViewText(R.id.widget_item_days, item.daysText)
+                rv.setTextViewText(
+                    R.id.widget_item_days,
+                    if (showDate) item.dateText else item.daysText,
+                )
+                // 两种模式统一 10dp（与日历组件一致）：「12月31日」「已过期N天」完整显示，
+                // 放不下时物品名先被 ellipsize 截断。紧凑行没有天数视图，不赋值。
+                rv.setTextViewTextSize(R.id.widget_item_days, TypedValue.COMPLEX_UNIT_DIP, 10f)
                 rv.setTextColor(R.id.widget_item_days, item.statusColor)
             }
             // 左侧色条用分类色（与软件内列表一致）；整行底色按到期状态取浅色版本

@@ -272,11 +272,27 @@ abstract class ExpiryWidgetBase : AppWidgetProvider() {
             val ids = intent.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS)
                 ?: mgr.getAppWidgetIds(ComponentName(context, this::class.java))
             for (id in ids) updateOne(context, mgr, id)
+        } else if (intent.action == ACTION_TOGGLE_DATE_MODE) {
+            // 天/日切换钮：翻转全局显示模式（倒计时↔日期，与日历组件共用同一开关），
+            // 再让四类组件一起刷新（含日历：它 onReceive 也认基类 ACTION_REFRESH）。
+            WidgetPrefs.toggleCalendarShowDate(context)
+            refreshAll(context)
         }
     }
 
     @Suppress("DEPRECATION")
     private fun updateOne(context: Context, mgr: AppWidgetManager, id: Int) {
+        mgr.updateAppWidget(id, buildViews(context, mgr, id))
+        mgr.notifyAppWidgetViewDataChanged(id, R.id.widget_list)
+    }
+
+    /**
+     * 组装整卡 RemoteViews。Provider 与 Factory 直推共用同一函数：
+     * ColorOS 上从广播路径 updateAppWidget 刷静态视图（按钮文字/计数）不可靠，
+     * 必须借 Factory 重绑这条实测可用路径重建整卡直推，按钮文字才能与列表同源刷新。
+     */
+    @Suppress("DEPRECATION")
+    internal fun buildViews(context: Context, mgr: AppWidgetManager, id: Int): RemoteViews {
         val compact = isCompact(mgr.getAppWidgetOptions(id))
         val views = RemoteViews(context.packageName, if (compact) compactLayoutRes else layoutRes)
         val snapshot = WidgetData.load(context)
@@ -300,6 +316,16 @@ abstract class ExpiryWidgetBase : AppWidgetProvider() {
         // 相机键：圆底与应用图标底色一致（#FFC107），图标白色（colorFilter 着色，不影响底形）
         views.setInt(R.id.widget_camera, "setBackgroundResource", WidgetTheme.camBg(dark))
         views.setInt(R.id.widget_camera, "setColorFilter", WidgetTheme.camIcon(dark))
+        // 天/日切换钮：字样 = 当前模式（天=倒计时 / 日=到期日期），与相机/加号同款
+        // 实心品牌黄底 + 白字。紧凑布局没有这个视图，必须按 compact 分流跳过——
+        // RemoteViews 对不存在的 id 赋值会抛 ActionException，桌面显示「载入窗口小部件时出现问题」。
+        if (!compact) {
+            val showDate = WidgetPrefs.calendarShowDate(context)
+            views.setTextViewText(R.id.widget_mode, if (showDate) "日" else "天")
+            views.setTextColor(R.id.widget_mode, WidgetTheme.camIcon(dark))
+            views.setInt(R.id.widget_mode, "setBackgroundResource", WidgetTheme.camBg(dark))
+            views.setOnClickPendingIntent(R.id.widget_mode, toggleDateModePendingIntent(context))
+        }
 
         // 卡片颜色跟随应用浅色/深色主题
         views.setInt(R.id.widget_scrim, "setBackgroundColor", palette.card)
@@ -319,8 +345,7 @@ abstract class ExpiryWidgetBase : AppWidgetProvider() {
         views.setEmptyView(R.id.widget_list, R.id.widget_empty)
         views.setPendingIntentTemplate(R.id.widget_list, listTemplate(context))
 
-        mgr.updateAppWidget(id, views)
-        mgr.notifyAppWidgetViewDataChanged(id, R.id.widget_list)
+        return views
     }
 
     /** 行点击模板：fillInIntent 由 Factory 带物品 id，进主页并滚动定位该物品。 */
@@ -353,6 +378,15 @@ abstract class ExpiryWidgetBase : AppWidgetProvider() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
 
+    /** 点模式切换钮：显式广播给本实例对应的 Provider 翻转全局显示模式（request code 独立）。 */
+    private fun toggleDateModePendingIntent(context: Context): PendingIntent =
+        PendingIntent.getBroadcast(
+            context, 7008,
+            Intent(context, this::class.java)
+                .setAction(ACTION_TOGGLE_DATE_MODE),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+
     /** 点头部进应用主页：不开新任务栈顶行为，回到正常主页。 */
     private fun mainPendingIntent(context: Context): PendingIntent =
         PendingIntent.getActivity(
@@ -365,6 +399,10 @@ abstract class ExpiryWidgetBase : AppWidgetProvider() {
     companion object {
         /** 应用内数据变化时发的私有刷新广播，不对外暴露。 */
         const val ACTION_REFRESH = "com.jimmy.expiryreminder.action.WIDGET_REFRESH"
+
+        /** 模式切换钮广播：翻转全局「倒计时↔日期」显示模式（四类组件共用同一开关）。 */
+        const val ACTION_TOGGLE_DATE_MODE =
+            "com.jimmy.expiryreminder.action.WIDGET_TOGGLE_DATE_MODE"
 
         /**
          * 紧凑判定：只按宽度判（当前宽 < 250dp，两格宽）。
@@ -380,6 +418,23 @@ abstract class ExpiryWidgetBase : AppWidgetProvider() {
             if (options == null) return false
             val w = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, Int.MAX_VALUE)
             return w in 1..249
+        }
+
+        /**
+         * 直推整卡（不走广播）：Factory.onDataSetChanged 时调用。
+         * ColorOS 上广播路径 updateAppWidget 刷静态视图（按钮文字）不可靠，
+         * 借列表重绑这条实测可用路径重建整卡直推。按 appWidgetId 反查所属 Provider 类。
+         */
+        internal fun pushViews(context: Context, id: Int) {
+            val mgr = AppWidgetManager.getInstance(context)
+            val className = mgr.getAppWidgetInfo(id)?.provider?.className ?: return
+            val provider = when (className) {
+                ExpiryWidgetSmall::class.java.name -> ExpiryWidgetSmall()
+                ExpiryWidgetMedium::class.java.name -> ExpiryWidgetMedium()
+                ExpiryWidgetLarge::class.java.name -> ExpiryWidgetLarge()
+                else -> return
+            }
+            mgr.updateAppWidget(id, provider.buildViews(context, mgr, id))
         }
 
         /** App 数据变化时调用：让全部尺寸的列表组件与日历组件一起刷新。 */

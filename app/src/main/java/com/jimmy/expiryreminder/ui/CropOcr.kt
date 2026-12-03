@@ -34,7 +34,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -361,18 +360,40 @@ fun CropOcrOverlay(
                         .padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    OutlinedButton(
-                        onClick = { clearSelection() },
-                        enabled = !running,
-                        modifier = Modifier.weight(1f).height(46.dp),
-                        shape = RoundedCornerShape(12.dp),
-                    ) { Text("重选") }
-                    OutlinedButton(
-                        onClick = { clearSelection() },
-                        enabled = !running,
-                        modifier = Modifier.weight(1f).height(46.dp),
-                        shape = MaterialTheme.shapes.small,
-                    ) { Text("重选") }
+                    // 关闭：最左侧，红色文字，走 onDismiss 退出圈选识别；
+                    // 与重选一起用白色磨砂 23dp 胶囊圆角，与主操作胶囊完全同语言
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(46.dp)
+                            .frostedButton(RoundedCornerShape(23.dp))
+                            .alpha(if (!running) 1f else 0.45f)
+                            .clickable(enabled = !running) { onDismiss() },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            "关闭",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    Box(
+                        Modifier
+                            .weight(1f)
+                            .height(46.dp)
+                            .frostedButton(RoundedCornerShape(23.dp))
+                            .alpha(if (!running) 1f else 0.45f)
+                            .clickable(enabled = !running) { clearSelection() },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            "重选",
+                            style = MaterialTheme.typography.labelLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
                     // 主操作磨砂胶囊：落在深色取景底上，白玻璃胶囊与主页同语言；
                     // 白卡内部的行内按钮不能用这套（白上叠白不可见），保留实心 M3 Button
                     Box(
