@@ -1,5 +1,19 @@
 # Changelog
 
+## [2.8.0](https://github.com/nickynull/JExpiryReminder/compare/v2.7.0...v2.8.0) (2026-12-04)
+
+
+### Features
+
+* **home:** 双击标题回顶——复用 scrollTopPending 指令串行消化 ([652583f](https://github.com/nickynull/JExpiryReminder/commit/652583fb6678dd9854c0e8e8fca8255484b87496))
+* 全站顶部提示、相册保存与表单校验完善 ([0b48fd5](https://github.com/nickynull/JExpiryReminder/commit/0b48fd5a5fee65cda88f0070401d724c4977ac23))
+
+
+### Bug Fixes
+
+* **home:** 重构列表为槽位单源并收敛唯一滚动执行器，修复组件定位高亮失效 ([5e85202](https://github.com/nickynull/JExpiryReminder/commit/5e8520244f0102b9b0544a52711dc9c710e36513))
+* **home:** 阻断顶部实色遮罩区的穿透点击 ([f203f56](https://github.com/nickynull/JExpiryReminder/commit/f203f5662594fd2cf39083d014c9e8067f9fb555))
+
 ## [2.7.0](https://github.com/nickynull/JExpiryReminder/compare/v2.6.1...v2.7.0) (2026-11-30)
 
 
