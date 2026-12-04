@@ -820,6 +820,30 @@ fun HomeScreen(
                             ),
                             size = Size(size.width, total),
                         )
+                    }
+                    // ------------------------------------------ 阻断实色遮罩区的穿透点击
+                    // 行上滑滚进实色遮罩区后被完全盖住，但 Compose 命中测试不裁剪，
+                    // 点标题/统计卡空白处仍会落到底下看不见的那一行。这里拦下落点在
+                    // 分类行以上（实色区）的未消费按下事件并吞掉整段手势；
+                    // 落点在遮罩自身的按钮/胶囊上时子节点先消费（Main pass 子先于父），
+                    // 直接放行；分类行区域卡片仍清晰可见，保持可点，不在此限。
+                    .pointerInput(catRowTopPx) {
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            // 子节点（按钮等）已接手：不是穿透点击，放行
+                            if (down.isConsumed) return@awaitEachGesture
+                            val solidBottom =
+                                if (catRowTopPx > 0) catRowTopPx.toFloat() else size.height.toFloat()
+                            // 落点在渐隐带/分类行区域：卡片可见可点，不拦
+                            if (down.position.y >= solidBottom) return@awaitEachGesture
+                            // 吞掉本手势全部事件直到指针全部抬起，行内的 clickable/anchoredDraggable
+                            // 都要求事件未消费才生效，至此彻底失效
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Main)
+                                event.changes.forEach { if (it.pressed || it.previousPressed) it.consume() }
+                                if (event.changes.all { !it.pressed }) break
+                            }
+                        }
                     },
             ) {
                 Box(Modifier.fillMaxWidth()) {
