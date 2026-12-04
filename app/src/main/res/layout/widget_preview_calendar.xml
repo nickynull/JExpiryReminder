@@ -39,25 +39,25 @@
                     android:includeFontPadding="false"
                     android:text="11月29日"
                     android:textColor="#1F2D3D"
-                    android:textSize="14dp"
+                    android:textSize="16dp"
                     android:textStyle="bold" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
+                    android:layout_marginStart="4dp"
                     android:includeFontPadding="false"
                     android:text="丙午马年十月廿五"
                     android:textColor="#8A94A6"
-                    android:textSize="11dp" />
+                    android:textSize="10dp" />
             </LinearLayout>
         </LinearLayout>
 
         <!-- 显示模式切换钮（字样=当前模式，与真卡 widget_calendar.xml 同款） -->
         <TextView
-            android:layout_width="22dp"
-            android:layout_height="22dp"
-            android:layout_marginStart="6dp"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_marginStart="8dp"
             android:background="@drawable/widget_cam_bg_light"
             android:contentDescription="@null"
             android:gravity="center"
@@ -68,9 +68,9 @@
             android:textStyle="bold" />
 
         <ImageView
-            android:layout_width="22dp"
-            android:layout_height="22dp"
-            android:layout_marginStart="6dp"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_marginStart="8dp"
             android:background="@drawable/widget_cam_bg_light"
             android:contentDescription="@null"
             android:padding="4dp"
@@ -79,9 +79,9 @@
             android:tint="#FFFFFF" />
 
         <TextView
-            android:layout_width="22dp"
-            android:layout_height="22dp"
-            android:layout_marginStart="6dp"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_marginStart="8dp"
             android:background="@drawable/widget_add_bg"
             android:gravity="center"
             android:includeFontPadding="false"
@@ -90,16 +90,10 @@
             android:textSize="15dp" />
     </LinearLayout>
 
-    <FrameLayout
-        android:layout_width="match_parent"
-        android:layout_height="0.5dp"
-        android:layout_marginTop="4dp"
-        android:background="#1F8A94A6" />
-
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
+        android:layout_marginTop="2dp"
         android:baselineAligned="false"
         android:orientation="horizontal">
 

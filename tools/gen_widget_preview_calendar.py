@@ -9,13 +9,12 @@
 
 【1:1 复原】全部几何/配色逐项取自真卡源文件，勿凭感觉调数：
 - 卡片: widget_bg（白底 20dp 圆角）+ 全局 padding 8dp
-- 头部: widget_calendar.xml —— 内容高 22dp（按钮决定），日期 14dp Bold
-  #1F2D3D + 农历 11dp #8A94A6（间距 5dp，与按钮行同在 22dp 内垂直居中）；
-  右侧 3 个 22dp 圆钮 #FFC107（天/相机/加号），间距 6dp，最右贴边
-- 分隔线: 头部下 2dp，高 0.5dp，#1F8A94A6（12% alpha 按 Android 合成折算）
-- 主体: 分隔线下 2dp，高度 = 215-8-22-2-0.5-2-8 = 172.5dp
+- 头部: widget_calendar.xml —— 内容高 24dp（按钮决定，与普通组件一致），日期 16dp Bold
+  #1F2D3D + 农历 10dp #8A94A6（间距 4dp，与按钮行同在 24dp 内垂直居中）；
+  右侧 3 个 24dp 圆钮 #FFC107（天/相机/加号），间距 8dp，最右贴边
+- 无分隔线（2026-12-04 用户定案移除）；主体: 头部下 2dp，高度 = 215-8-24-2-8 = 173dp
 - 左列表 weight 0.55 / 右日历 weight 0.45 + marginStart 8dp
-- 列表行: widget_item.xml —— minHeight 26dp、行间 divider 3dp、圆角 8dp、
+- 列表行: widget_item.xml —— minHeight 26dp、行间 divider 6dp（与普通组件一致）、圆角 8dp、
   padding 4dp、色条 3×12dp、物品名 13dp（距色条 4dp）、右侧状态字 10dp Bold
   （Provider 代码 setTextViewTextSize 10dp 覆盖 XML 的 12dp）
 - 日历: 星期表头 9dp（周日起始，日/六 #E24B4A 其余 #8A94A6），下余高度按
@@ -52,8 +51,6 @@ ROW_EXPIRED = (255, 241, 240, 255)  # widget_row_expired #FFF1F0
 ROW_SOON = (255, 247, 230, 255)     # widget_row_soon #FFF7E6
 BAR_GREEN = (103, 194, 58, 255)     # 示例分类色条 #67C23A
 BAR_AMBER = (230, 162, 60, 255)
-# #1F8A94A6（12% 灰）在白底上的合成结果
-DIVIDER = (241, 242, 244, 255)
 # #1AE6A23C（10% 主色）在白底上的合成结果
 TODAY_BG = (253, 246, 235, 255)
 
@@ -108,50 +105,46 @@ def main():
     x0 = y0 = PAD
     cw = 430 - PAD * 2          # 内容宽 414dp
 
-    # ---- 头部（高 22dp = 三个 22dp 圆钮决定；minHeight 20dp 被撑高）----
-    header_h = 22
+    # ---- 头部（高 24dp = 三个 24dp 圆钮决定，与普通组件一致；minHeight 24dp）----
+    header_h = 24
     header_cy = y0 + header_h / 2
-    date_h = line_h(14, True)
-    text_top(draw, x0, header_cy - date_h / 2, "11月29日", 14, TITLE, bold=True, anchor="ls")
-    date_w = text_w(draw, "11月29日", 14, True)
-    lunar_h = line_h(11)
-    text_top(draw, x0 + date_w + 5, header_cy - lunar_h / 2, "丙午马年十月廿五", 11, MUTED, anchor="ls")
+    date_h = line_h(16, True)
+    text_top(draw, x0, header_cy - date_h / 2, "11月29日", 16, TITLE, bold=True, anchor="ls")
+    date_w = text_w(draw, "11月29日", 16, True)
+    lunar_h = line_h(10)
+    text_top(draw, x0 + date_w + 4, header_cy - lunar_h / 2, "丙午马年十月廿五", 10, MUTED, anchor="ls")
 
-    # 右侧圆钮：加号最右贴边，向左 6dp 间隔依次为相机、模式切换（真卡顺序）
-    btn = 22
+    # 右侧圆钮：加号最右贴边，向左 8dp 间隔依次为相机、模式切换（与普通组件一致）
+    btn = 24
     add_cx = x0 + cw - btn / 2
-    cam_cx = add_cx - btn / 2 - 6 - btn / 2
-    mode_cx = cam_cx - btn / 2 - 6 - btn / 2
+    cam_cx = add_cx - btn / 2 - 8 - btn / 2
+    mode_cx = cam_cx - btn / 2 - 8 - btn / 2
     r = btn / 2
     draw.ellipse([P(mode_cx - r), P(header_cy - r), P(mode_cx + r), P(header_cy + r)], fill=BTN_YELLOW)
     text_mid(draw, mode_cx, header_cy, "天", 10, WHITE, bold=True)
     draw.ellipse([P(cam_cx - r), P(header_cy - r), P(cam_cx + r), P(header_cy + r)], fill=BTN_YELLOW)
-    # 相机简形（图标区 22-4*2=14dp，与真卡 padding 4dp 一致）
-    bx, by = cam_cx - 6, header_cy - 4
-    draw.rounded_rectangle([P(bx), P(by), P(bx + 12), P(by + 8)], radius=P(2), fill=WHITE)
-    draw.rounded_rectangle([P(cam_cx - 3), P(by - 3), P(cam_cx + 3), P(by)], radius=P(1), fill=WHITE)
-    draw.ellipse([P(cam_cx - 3), P(header_cy - 3), P(cam_cx + 3), P(header_cy + 3)], fill=BTN_YELLOW)
-    draw.ellipse([P(cam_cx - 2), P(header_cy - 2), P(cam_cx + 2), P(header_cy + 2)], fill=WHITE)
+    # 相机简形（图标区 24-4*2=16dp，与真卡 padding 4dp 一致）
+    bx, by = cam_cx - 7, header_cy - 4.5
+    draw.rounded_rectangle([P(bx), P(by), P(bx + 14), P(by + 9)], radius=P(2), fill=WHITE)
+    draw.rounded_rectangle([P(cam_cx - 3.5), P(by - 3), P(cam_cx + 3.5), P(by)], radius=P(1), fill=WHITE)
+    draw.ellipse([P(cam_cx - 3.5), P(header_cy - 3.5), P(cam_cx + 3.5), P(header_cy + 3.5)], fill=BTN_YELLOW)
+    draw.ellipse([P(cam_cx - 2.5), P(header_cy - 2.5), P(cam_cx + 2.5), P(header_cy + 2.5)], fill=WHITE)
     draw.ellipse([P(add_cx - r), P(header_cy - r), P(add_cx + r), P(header_cy + r)], fill=BTN_YELLOW)
-    text_mid(draw, add_cx, header_cy, "+", 14, WHITE)
+    text_mid(draw, add_cx, header_cy, "+", 15, WHITE)
 
-    # ---- 分隔线：头部 + 2dp，高 0.5dp（≈2px）----
-    div_y = y0 + header_h + 2
-    draw.rectangle([P(x0), P(div_y), P(x0 + cw), P(div_y + 0.5)], fill=DIVIDER)
-
-    # ---- 主体：分隔线 + 2dp 起，到底部 padding ----
-    body_y = div_y + 0.5 + 2
-    body_h = (215 - PAD) - body_y  # 172.5dp
+    # ---- 主体：头部 + 2dp 起，到底部 padding（分隔线已移除）----
+    body_y = y0 + header_h + 2
+    body_h = (215 - PAD) - body_y  # 173dp
     left_w = (cw - 8) * 0.55       # weight 0.55 / 0.45 + marginStart 8dp
     right_x = x0 + left_w + 8
     right_w = cw - left_w - 8
 
-    # ---- 左列表（widget_item：行 26dp + divider 3dp）----
+    # ---- 左列表（widget_item：行 26dp + divider 6dp，与普通组件一致）----
     rows = [
         ("牛奶", "已过期 3 天", RED_TXT, ROW_EXPIRED, BAR_GREEN),
         ("面包", "今天到期", AMBER, ROW_SOON, BAR_AMBER),
     ]
-    row_h, gap = 26, 3
+    row_h, gap = 26, 6
     name_h = line_h(13)
     days_h = line_h(10, True)
     ry = body_y

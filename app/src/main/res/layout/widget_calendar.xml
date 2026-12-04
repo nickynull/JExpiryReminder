@@ -30,17 +30,19 @@
         android:padding="8dp">
 
         <!-- 头部：点空白区进应用主页；右侧相机/加号子控件点击优先于父容器 -->
+        <!-- 头部字号/圆钮尺寸与普通列表组件一致（2026-12-04 定案，勿改回小号）：
+             日期 16dp / 农历 10dp / 三钮 24dp / 钮间距 8dp / minHeight 24dp -->
         <FrameLayout
             android:id="@+id/widget_cal_header"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:minHeight="20dp">
+            android:minHeight="24dp">
 
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_gravity="start|center_vertical"
-                android:layout_marginEnd="88dp"
+                android:layout_marginEnd="96dp"
                 android:orientation="vertical">
 
                 <LinearLayout
@@ -56,20 +58,20 @@
                         android:includeFontPadding="false"
                         android:text="1月1日"
                         android:textColor="#1F2D3D"
-                        android:textSize="14dp"
+                        android:textSize="16dp"
                         android:textStyle="bold" />
 
                     <TextView
                         android:id="@+id/widget_cal_lunar"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="5dp"
+                        android:layout_marginStart="4dp"
                         android:ellipsize="end"
                         android:includeFontPadding="false"
                         android:maxLines="1"
                         android:text="十一月廿四"
                         android:textColor="#8A94A6"
-                        android:textSize="11dp" />
+                        android:textSize="10dp" />
                 </LinearLayout>
             </LinearLayout>
 
@@ -84,9 +86,9 @@
                      背景复用相机键主题化圆形底，字色由 Provider 按深浅色赋值 -->
                 <TextView
                     android:id="@+id/widget_cal_mode"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:layout_marginEnd="6dp"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginEnd="8dp"
                     android:background="@drawable/widget_cam_bg_light"
                     android:contentDescription="切换倒计时/日期显示"
                     android:gravity="center"
@@ -98,9 +100,9 @@
 
                 <ImageView
                     android:id="@+id/widget_cal_camera"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
-                    android:layout_marginEnd="6dp"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
+                    android:layout_marginEnd="8dp"
                     android:background="@drawable/widget_cam_bg_light"
                     android:contentDescription="拍照录入"
                     android:padding="4dp"
@@ -109,26 +111,18 @@
 
                 <TextView
                     android:id="@+id/widget_cal_add"
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
+                    android:layout_width="24dp"
+                    android:layout_height="24dp"
                     android:background="@drawable/widget_add_bg"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:text="+"
                     android:textColor="#FFFFFF"
-                    android:textSize="14dp" />
+                    android:textSize="15dp" />
             </LinearLayout>
         </FrameLayout>
 
-        <!-- 分隔线：裸 android.view.View 无 @RemoteView 注解，RemoteViews inflate 会失败
-             （桌面报「载入窗口小部件时出现问题」）；必须用带注解的 FrameLayout。 -->
-        <FrameLayout
-            android:layout_width="match_parent"
-            android:layout_height="0.5dp"
-            android:layout_marginTop="2dp"
-            android:background="#1F8A94A6" />
-
-        <!-- 左：当天到期列表；右：当月日历 -->
+        <!-- 左：当天到期列表；右：当月日历（分隔线已移除，头部下留 2dp 间距；2026-12-04 定案） -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="0dp"
@@ -142,12 +136,14 @@
                 android:layout_height="match_parent"
                 android:layout_weight="0.55">
 
+                <!-- 行间隔与普通列表组件（small/medium/large/compact 均 6dp）保持一致；
+                     divider=@null 只画透明间距，不画分隔线（2026-12-04 定案，勿单独改回 3dp） -->
                 <ListView
                     android:id="@+id/widget_cal_list"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:divider="@null"
-                    android:dividerHeight="3dp"
+                    android:dividerHeight="6dp"
                     android:scrollbars="none" />
 
                 <TextView
