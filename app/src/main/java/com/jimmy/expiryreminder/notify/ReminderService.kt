@@ -23,6 +23,9 @@ import com.jimmy.expiryreminder.core.ExpiryCalc
 import com.jimmy.expiryreminder.core.ExpiryItem
 import com.jimmy.expiryreminder.core.ExpiryStore
 import com.jimmy.expiryreminder.core.SettingsStore
+import com.jimmy.expiryreminder.core.activeItems
+import com.jimmy.expiryreminder.core.markNotified
+import com.jimmy.expiryreminder.core.reminderKey
 import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate

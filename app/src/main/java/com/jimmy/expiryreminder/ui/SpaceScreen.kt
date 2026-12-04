@@ -59,6 +59,14 @@ import com.jimmy.expiryreminder.core.ExpiryStore
 import com.jimmy.expiryreminder.core.SpaceDef
 import com.jimmy.expiryreminder.core.SpaceNameError
 import com.jimmy.expiryreminder.core.Spaces
+import com.jimmy.expiryreminder.core.addSpace
+import com.jimmy.expiryreminder.core.itemCountInSpace
+import com.jimmy.expiryreminder.core.removeSpace
+import com.jimmy.expiryreminder.core.renameSpace
+import com.jimmy.expiryreminder.core.reorderSpaces
+import com.jimmy.expiryreminder.core.setSpaceColor
+import com.jimmy.expiryreminder.core.spaceColorOf
+import com.jimmy.expiryreminder.core.spaceOptions
 import kotlinx.coroutines.launch
 
 /**

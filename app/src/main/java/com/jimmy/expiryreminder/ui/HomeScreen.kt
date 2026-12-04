@@ -144,6 +144,23 @@ import com.jimmy.expiryreminder.core.SettingsStore
 import com.jimmy.expiryreminder.core.ShelfLifeUnit
 import com.jimmy.expiryreminder.core.Spaces
 import com.jimmy.expiryreminder.core.remindDaysSummary
+import com.jimmy.expiryreminder.core.categoryColorOf
+import com.jimmy.expiryreminder.core.categoryLabelOf
+import com.jimmy.expiryreminder.core.categoryOf
+import com.jimmy.expiryreminder.core.categoryOptions
+import com.jimmy.expiryreminder.core.completeCycle
+import com.jimmy.expiryreminder.core.itemsInSpace
+import com.jimmy.expiryreminder.core.moveItemsToSpace
+import com.jimmy.expiryreminder.core.removeItem
+import com.jimmy.expiryreminder.core.removeItems
+import com.jimmy.expiryreminder.core.setItemsArchived
+import com.jimmy.expiryreminder.core.setItemsCategory
+import com.jimmy.expiryreminder.core.spaceColorOf
+import com.jimmy.expiryreminder.core.spaceLabelOf
+import com.jimmy.expiryreminder.core.spaceOf
+import com.jimmy.expiryreminder.core.spaceOptions
+import com.jimmy.expiryreminder.core.statusOf
+import com.jimmy.expiryreminder.core.activeCountInSpace
 import com.jimmy.expiryreminder.notify.ReminderService
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
@@ -286,33 +303,12 @@ fun HomeScreen(
     val scope = rememberCoroutineScope()
     val toast = rememberAppToast()
 
-    var selectMode by remember { mutableStateOf(false) }
-    var selected by remember { mutableStateOf(setOf<String>()) }
-    // 多选批量操作弹窗
-    var batchSpaceDialog by remember { mutableStateOf(false) }
-    var batchCategoryDialog by remember { mutableStateOf(false) }
-    var batchArchiveDialog by remember { mutableStateOf(false) }
-    var batchDeleteDialog by remember { mutableStateOf(false) }
-    // 按空间分享
-    var shareSpaceDialog by remember { mutableStateOf(false) }
-    var categoryMenuOpen by remember { mutableStateOf(false) }
-    var spaceMenuOpen by remember { mutableStateOf(false) }
-    // 全屏图片查看器：图片路径 + 起始下标 + 发起点击的缩略图位置，null = 未打开
-    var viewer by remember { mutableStateOf<ViewerState?>(null) }
-    // 左滑确认：行只上报「停在归档段/删除段」，确认框在页面层弹（行被回收也不会丢）
-    var swipeAsk by remember { mutableStateOf<SwipeAsk?>(null) }
-    // 每次关框自增一次，驱动停在确认位的那一行回弹
-    var swipeResetToken by remember { mutableIntStateOf(0) }
-    val closeSwipeAsk = {
-        swipeAsk = null
-        swipeResetToken += 1
-    }
+    val ui = rememberHomeUiState()
 
     // 只在多选态拦截返回；主页本身不拦截，交给系统处理，
     // 走系统默认的退出动画（预测性返回已关闭，不再有「缩小到桌面图标」的预览）。
-    BackHandler(enabled = selectMode) {
-        selectMode = false
-        selected = emptySet()
+    BackHandler(enabled = ui.selectMode) {
+        ui.exitSelectMode()
     }
 
     // 数据就绪后同步一次排程（新增/修改/删除都会经 store，这里兜底）
@@ -458,9 +454,8 @@ fun HomeScreen(
         if (mode != filter.listMode) {
             slideDir = if (mode == HomeFilterState.MODE_CYCLE) 1 else -1
             filter.listMode = mode
-            if (selectMode) {
-                selectMode = false
-                selected = emptySet()
+            if (ui.selectMode) {
+                ui.exitSelectMode()
             }
             // 这里 listMode 刚更新、modeMatched 还是旧组合的缓存，
             // 故直接按新模式从 spaceItems 判断当前分类是否还有记录
@@ -589,7 +584,7 @@ fun HomeScreen(
     val frostSpanPx = with(density) { 28.dp.toPx() }
     val frostAlpha: () -> Float = {
         when {
-            selectMode -> 1f
+            ui.selectMode -> 1f
             listState.firstVisibleItemIndex > 0 -> 1f
             else -> (listState.firstVisibleItemScrollOffset / frostSpanPx).coerceIn(0f, 1f)
         }
@@ -605,7 +600,7 @@ fun HomeScreen(
     }
     // 底部浮动条高度是固定 dp（28dp 上内边距（含 16dp 渐隐带）+ 56dp 按钮 + 12dp 下内边距 = 96dp），
     // 不随字号变化，所以直接算常量，省一次测量回调；再留 16dp 余量，最后一条不会贴到按钮上
-    val bottomContentPadding = if (selectMode) 16.dp else navBottom + 112.dp
+    val bottomContentPadding = if (ui.selectMode) 16.dp else navBottom + 112.dp
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -614,19 +609,18 @@ fun HomeScreen(
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             // 多选态的批量操作条仍然占位，不做浮动
-            if (selectMode) {
+            if (ui.selectMode) {
                 SelectionActionBar(
-                    canAct = selected.isNotEmpty(),
-                    onSpace = { batchSpaceDialog = true },
-                    onCategory = { batchCategoryDialog = true },
+                    canAct = ui.selected.isNotEmpty(),
+                    onSpace = { ui.batchSpaceDialog = true },
+                    onCategory = { ui.batchCategoryDialog = true },
                     onShare = {
-                        val ids = selected.toList()
-                        selectMode = false
-                        selected = emptySet()
+                        val ids = ui.selected.toList()
+                        ui.exitSelectMode()
                         onShare(ids)
                     },
-                    onArchive = { batchArchiveDialog = true },
-                    onDelete = { batchDeleteDialog = true },
+                    onArchive = { ui.batchArchiveDialog = true },
+                    onDelete = { ui.batchDeleteDialog = true },
                 )
             }
         },
@@ -651,7 +645,7 @@ fun HomeScreen(
                     // 整页右滑 = 在倒计时/循环任务之间切换（切换分类挪到底部指示胶囊上）；
                     // 左滑不接管，列表行照旧左滑归档/删除
                     .swipeRightToToggleListMode {
-                        if (!selectMode) {
+                        if (!ui.selectMode) {
                             switchListMode(
                                 if (filter.listMode == HomeFilterState.MODE_CYCLE)
                                     HomeFilterState.MODE_COUNTDOWN
@@ -748,28 +742,28 @@ fun HomeScreen(
                                 ItemRow(
                                     item = item,
                                     store = store,
-                                    selectMode = selectMode,
-                                    selected = item.id in selected,
+                                    selectMode = ui.selectMode,
+                                    selected = item.id in ui.selected,
                                     // 小组件定位：滚动到的行短暂高亮
                                     highlight = item.id == highlightId,
                                     // 「全部空间」下显示归属空间，选定某个空间后行内不再重复
                                     showSpace = filter.space == Spaces.ALL,
                                     onClick = {
-                                        if (selectMode) {
-                                            selected =
-                                                if (item.id in selected) selected - item.id
-                                                else selected + item.id
+                                        if (ui.selectMode) {
+                                            ui.selected =
+                                                if (item.id in ui.selected) ui.selected - item.id
+                                                else ui.selected + item.id
                                         } else onEdit(item.id)
                                     },
                                     onLongClick = {
-                                        if (!selectMode) {
-                                            selectMode = true
-                                            selected = setOf(item.id)
+                                        if (!ui.selectMode) {
+                                            ui.selectMode = true
+                                            ui.selected = setOf(item.id)
                                         }
                                     },
                                     // 沉降到确认位只上报，确认框由页面层统一弹
-                                    onAskSwipe = { delete -> swipeAsk = SwipeAsk(item, delete) },
-                                    swipeResetToken = swipeResetToken,
+                                    onAskSwipe = { delete -> ui.swipeAsk = SwipeAsk(item, delete) },
+                                    swipeResetToken = ui.swipeResetToken,
                                     onCompleteCycle = {
                                         scope.launch {
                                             val next = store.completeCycle(context, item.id)
@@ -782,7 +776,7 @@ fun HomeScreen(
                                         }
                                     },
                                     onViewImages = { origin ->
-                                        viewer = ViewerState(item.images.map { it.path }, 0, origin)
+                                        ui.viewer = ViewerState(item.images.map { it.path }, 0, origin)
                                     },
                                 )
                             }
@@ -829,7 +823,7 @@ fun HomeScreen(
                     },
             ) {
                 Box(Modifier.fillMaxWidth()) {
-                    if (selectMode) {
+                    if (ui.selectMode) {
                         // ---------------------------------- 多选态头部
                         Row(
                             Modifier
@@ -838,11 +832,11 @@ fun HomeScreen(
                                 .padding(horizontal = 4.dp, vertical = 8.dp),
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            IconButton(onClick = { selectMode = false; selected = emptySet() }) {
+                            IconButton(onClick = { ui.exitSelectMode() }) {
                                 Icon(Icons.Filled.Close, contentDescription = "退出多选")
                             }
                             Text(
-                                "已选 ${selected.size} 项",
+                                "已选 ${ui.selected.size} 项",
                                 style = MaterialTheme.typography.titleMedium,
                                 modifier = Modifier.weight(1f),
                             )
@@ -850,7 +844,7 @@ fun HomeScreen(
                             TextButton(
                                 onClick = {
                                     val all = filtered.map { it.id }.toSet()
-                                    selected = if (selected.containsAll(all) && all.isNotEmpty()) {
+                                    ui.selected = if (ui.selected.containsAll(all) && all.isNotEmpty()) {
                                         emptySet()
                                     } else {
                                         all
@@ -859,7 +853,7 @@ fun HomeScreen(
                             ) {
                                 val all = filtered.map { it.id }.toSet()
                                 Text(
-                                    if (selected.containsAll(all) && all.isNotEmpty()) "取消全选"
+                                    if (ui.selected.containsAll(all) && all.isNotEmpty()) "取消全选"
                                     else "全选"
                                 )
                             }
@@ -890,7 +884,7 @@ fun HomeScreen(
                                             Modifier
                                                 .height(46.dp)
                                                 .frostedPanel()
-                                                .clickable { spaceMenuOpen = true },
+                                                .clickable { ui.spaceMenuOpen = true },
                                         ) {
                                         Row(
                                             Modifier
@@ -925,8 +919,8 @@ fun HomeScreen(
                                         }
                                     }
                                     DropdownMenu(
-                                        expanded = spaceMenuOpen,
-                                        onDismissRequest = { spaceMenuOpen = false },
+                                        expanded = ui.spaceMenuOpen,
+                                        onDismissRequest = { ui.spaceMenuOpen = false },
                                         shape = RoundedCornerShape(12.dp),
                                     ) {
                                         // 全部空间（默认）：所有空间 + 未分配的物品一起看
@@ -946,7 +940,7 @@ fun HomeScreen(
                                                     filter.space = Spaces.ALL
                                                     filter.category = HomeFilterState.ALL
                                                 }
-                                                spaceMenuOpen = false
+                                                ui.spaceMenuOpen = false
                                             },
                                         )
                                         androidx.compose.material3.HorizontalDivider()
@@ -969,7 +963,7 @@ fun HomeScreen(
                                                         // 分类计数跟着空间变，切空间后回到「全部分类」最不容易迷惑
                                                         filter.category = HomeFilterState.ALL
                                                     }
-                                                    spaceMenuOpen = false
+                                                    ui.spaceMenuOpen = false
                                                 },
                                             )
                                         }
@@ -991,22 +985,22 @@ fun HomeScreen(
                                                     filter.space = ""
                                                     filter.category = HomeFilterState.ALL
                                                 }
-                                                spaceMenuOpen = false
+                                                ui.spaceMenuOpen = false
                                             },
                                         )
                                         androidx.compose.material3.HorizontalDivider()
                                         DropdownMenuItem(
                                             text = { Text("按空间分享…") },
                                             onClick = {
-                                                spaceMenuOpen = false
-                                                shareSpaceDialog = true
+                                                ui.spaceMenuOpen = false
+                                                ui.shareSpaceDialog = true
                                             },
                                         )
                                         androidx.compose.material3.HorizontalDivider()
                                         DropdownMenuItem(
                                             text = { Text("管理空间…") },
                                             onClick = {
-                                                spaceMenuOpen = false
+                                                ui.spaceMenuOpen = false
                                                 onSpaces()
                                             },
                                         )
@@ -1113,7 +1107,7 @@ fun HomeScreen(
                                 // 与行内其它按钮统一 46dp（原内容撑出来只有 36dp）
                                 .height(46.dp)
                                 .frostedPanel()
-                                .clickable { categoryMenuOpen = true },
+                                .clickable { ui.categoryMenuOpen = true },
                         ) {
                             Row(
                                 Modifier
@@ -1164,8 +1158,8 @@ fun HomeScreen(
                             }
                         }
                         DropdownMenu(
-                            expanded = categoryMenuOpen,
-                            onDismissRequest = { categoryMenuOpen = false },
+                            expanded = ui.categoryMenuOpen,
+                            onDismissRequest = { ui.categoryMenuOpen = false },
                             shape = RoundedCornerShape(12.dp),
                         ) {
                             // 每一项右侧显示该分类的记录数（未归档，随搜索词联动）
@@ -1183,7 +1177,7 @@ fun HomeScreen(
                                 trailingIcon = { CountBadge(keywordMatched.size) },
                                 onClick = {
                                     selectCategory(HomeFilterState.ALL)
-                                    categoryMenuOpen = false
+                                    ui.categoryMenuOpen = false
                                 },
                             )
                             for (cat in store.categoryOptions()) {
@@ -1199,7 +1193,7 @@ fun HomeScreen(
                                     trailingIcon = { CountBadge(categoryCounts[cat.id] ?: 0) },
                                     onClick = {
                                         selectCategory(cat.id)
-                                        categoryMenuOpen = false
+                                        ui.categoryMenuOpen = false
                                     },
                                 )
                             }
@@ -1227,21 +1221,20 @@ fun HomeScreen(
                     }
 
                     // 多选 / 退出多选（同一颗按钮切换）
-                    val accent = if (selectMode) MaterialTheme.colorScheme.error
+                    val accent = if (ui.selectMode) MaterialTheme.colorScheme.error
                     else MaterialTheme.colorScheme.primary
                     Box(
                         Modifier
                             .height(46.dp)
                             .frostedPanel(
                                 // 多选态用红色描边提示「再点一次退出」；平时走默认立体渐变边
-                                borderColor = if (selectMode) MaterialTheme.colorScheme.error else null,
+                                borderColor = if (ui.selectMode) MaterialTheme.colorScheme.error else null,
                             )
                             .clickable {
-                                if (selectMode) {
-                                    selectMode = false
-                                    selected = emptySet()
+                                if (ui.selectMode) {
+                                    ui.exitSelectMode()
                                 } else {
-                                    selectMode = true
+                                    ui.selectMode = true
                                 }
                             },
                     ) {
@@ -1250,13 +1243,13 @@ fun HomeScreen(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Icon(
-                                if (selectMode) Icons.Filled.Close else Icons.Filled.Check,
+                                if (ui.selectMode) Icons.Filled.Close else Icons.Filled.Check,
                                 contentDescription = null,
                                 tint = accent, modifier = Modifier.size(15.dp),
                             )
                             Spacer(Modifier.width(4.dp))
                             Text(
-                                if (selectMode) "退出多选" else "多选",
+                                if (ui.selectMode) "退出多选" else "多选",
                                 color = accent,
                                 style = MaterialTheme.typography.bodyMedium,
                             )
@@ -1266,7 +1259,7 @@ fun HomeScreen(
             }
 
             // ---------------------------------------------- 底部浮动操作区
-            if (!selectMode) {
+            if (!ui.selectMode) {
                 HomeFloatingBar(
                     keyword = filter.keyword,
                     onKeywordChange = { filter.keyword = it },
@@ -1282,95 +1275,79 @@ fun HomeScreen(
     }
 
     // 多选：批量切换空间
-    if (batchSpaceDialog) {
+    if (ui.batchSpaceDialog) {
         BatchSpaceDialog(
-            count = selected.size,
+            count = ui.selected.size,
             onPick = { spaceId ->
-                batchSpaceDialog = false
-                val ids = selected.toList()
+                ui.batchSpaceDialog = false
+                val ids = ui.selected.toList()
                 scope.launch {
                     val moved = store.moveItemsToSpace(context, ids, spaceId)
-                    selectMode = false
-                    selected = emptySet()
+                    ui.exitSelectMode()
                     toast.show("已把 $moved 件移到「${store.spaceLabelOf(spaceId)}」")
                 }
             },
-            onDismiss = { batchSpaceDialog = false },
+            onDismiss = { ui.batchSpaceDialog = false },
         )
     }
 
     // 多选：批量切换分类
-    if (batchCategoryDialog) {
+    if (ui.batchCategoryDialog) {
         BatchCategoryDialog(
-            count = selected.size,
+            count = ui.selected.size,
             onPick = { categoryId ->
-                batchCategoryDialog = false
-                val ids = selected.toList()
+                ui.batchCategoryDialog = false
+                val ids = ui.selected.toList()
                 scope.launch {
                     val changed = store.setItemsCategory(context, ids, categoryId)
-                    selectMode = false
-                    selected = emptySet()
+                    ui.exitSelectMode()
                     toast.show("已把 $changed 件改为「${store.categoryLabelOf(categoryId)}」")
                 }
             },
-            onDismiss = { batchCategoryDialog = false },
+            onDismiss = { ui.batchCategoryDialog = false },
         )
     }
 
     // 多选：批量归档，先确认一次（与左滑归档的口径一致）
-    if (batchArchiveDialog) {
-        AlertDialog(
-            onDismissRequest = { batchArchiveDialog = false },
-            title = { Text("归档 ${selected.size} 件物品") },
-            text = { Text("归档后不再出现在列表与提醒中，可在归档里调回。") },
-            confirmButton = {
-                TextButton(onClick = {
-                    batchArchiveDialog = false
-                    val ids = selected.toList()
-                    scope.launch {
-                        val changed = store.setItemsArchived(context, ids, true)
-                        selectMode = false
-                        selected = emptySet()
-                        // 归档的不该再留通知栏里那条提醒
-                        ReminderService.cancelNotificationsFor(context, ids)
-                        toast.show("已归档 $changed 件物品")
-                    }
-                }) { Text("归档") }
+    if (ui.batchArchiveDialog) {
+        BatchArchiveDialog(
+            count = ui.selected.size,
+            onConfirm = {
+                ui.batchArchiveDialog = false
+                val ids = ui.selected.toList()
+                scope.launch {
+                    val changed = store.setItemsArchived(context, ids, true)
+                    ui.exitSelectMode()
+                    // 归档的不该再留通知栏里那条提醒
+                    ReminderService.cancelNotificationsFor(context, ids)
+                    toast.show("已归档 $changed 件物品")
+                }
             },
-            dismissButton = {
-                TextButton(onClick = { batchArchiveDialog = false }) { Text("取消") }
-            },
+            onDismiss = { ui.batchArchiveDialog = false },
         )
     }
 
     // 多选：批量删除，先确认一次
-    if (batchDeleteDialog) {
-        AlertDialog(
-            onDismissRequest = { batchDeleteDialog = false },
-            title = { Text("删除 ${selected.size} 件物品") },
-            text = { Text("相关图片也会一并删除，此操作不可撤销。") },
-            confirmButton = {
-                TextButton(onClick = {
-                    batchDeleteDialog = false
-                    val ids = selected.toList()
-                    scope.launch {
-                        store.removeItems(context, ids)
-                        selectMode = false
-                        selected = emptySet()
-                    }
-                }) { Text("删除", color = MaterialTheme.colorScheme.error) }
+    if (ui.batchDeleteDialog) {
+        BatchDeleteDialog(
+            count = ui.selected.size,
+            onConfirm = {
+                ui.batchDeleteDialog = false
+                val ids = ui.selected.toList()
+                scope.launch {
+                    store.removeItems(context, ids)
+                    ui.exitSelectMode()
+                }
             },
-            dismissButton = {
-                TextButton(onClick = { batchDeleteDialog = false }) { Text("取消") }
-            },
+            onDismiss = { ui.batchDeleteDialog = false },
         )
     }
 
     // 按空间分享：把一个空间下的物品整体发到对方设备
-    if (shareSpaceDialog) {
+    if (ui.shareSpaceDialog) {
         ShareSpaceDialog(
             onPick = { spaceId ->
-                shareSpaceDialog = false
+                ui.shareSpaceDialog = false
                 val ids = store.itemsInSpace(spaceId).map { it.id }
                 if (ids.isEmpty()) {
                     toast.show("该空间下没有可分享的物品", isError = true)
@@ -1378,469 +1355,47 @@ fun HomeScreen(
                     onShare(ids)
                 }
             },
-            onDismiss = { shareSpaceDialog = false },
+            onDismiss = { ui.shareSpaceDialog = false },
         )
     }
 
     // 左滑确认（归档 / 删除）：弹框在页面层，列表滚动把行回收掉也不会把框带走
-    swipeAsk?.let { ask ->
-        val target = ask.item
-        AlertDialog(
-            onDismissRequest = { closeSwipeAsk() },
-            title = { Text(if (ask.delete) "删除物品" else "归档物品") },
-            text = {
-                Text(
+    ui.swipeAsk?.let { ask ->
+        SwipeAskDialog(
+            ask = ask,
+            onConfirm = {
+                ui.swipeAsk = null
+                val target = ask.item
+                scope.launch {
                     if (ask.delete) {
-                        "确定删除「${target.name}」吗？相关图片也会一并删除。"
+                        store.removeItem(context, target.id)
                     } else {
-                        "确定将「${target.name}」归档吗？归档后不再出现在列表与提醒中，可在归档中调回。"
-                    },
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    swipeAsk = null
-                    scope.launch {
-                        if (ask.delete) {
-                            store.removeItem(context, target.id)
-                        } else {
-                            store.setItemsArchived(context, listOf(target.id), true)
-                            toast.show("已归档「${target.name}」")
-                        }
-                        // 删除/归档都不该再留通知栏里那条提醒
-                        ReminderService.cancelNotificationsFor(context, listOf(target.id))
+                        store.setItemsArchived(context, listOf(target.id), true)
+                        toast.show("已归档「${target.name}」")
                     }
-                }) {
-                    Text(
-                        if (ask.delete) "删除" else "归档",
-                        color = if (ask.delete) MaterialTheme.colorScheme.error
-                        else Color.Unspecified,
-                    )
+                    // 删除/归档都不该再留通知栏里那条提醒
+                    ReminderService.cancelNotificationsFor(context, listOf(target.id))
                 }
             },
-            dismissButton = {
-                TextButton(onClick = { closeSwipeAsk() }) { Text("取消") }
-            },
+            onDismiss = { ui.closeSwipeAsk() },
         )
     }
 
-    viewer?.let { state ->
+    ui.viewer?.let { state ->
         ImageViewerOverlay(
             paths = state.paths,
             initialIndex = state.index,
             origin = state.origin,
-            onDismiss = { viewer = null },
+            onDismiss = { ui.viewer = null },
         )
     }
 }
 
 // frostedPanel 已提取到 Common.kt 作为全站公共 modifier，首页/编辑页/分类页/空间页共用同一套
 
-/**
- * 分类行 Row 的顶部内边距，同时是顶部遮罩淡出带的高度：
- * 淡出必须完全发生在「统计卡底 → 分类行顶」这条空隙里，一点不许侵进分类行容器。
- * 两处共用一个常量，改一处必须同步另一处。
- */
-private val CategoryRowTopPadding = 14.dp
 
-private fun countOf(
-    grouped: List<Pair<ExpiryStatus, List<ExpiryItem>>>,
-    status: ExpiryStatus,
-): Int = grouped.firstOrNull { it.first == status }?.second?.size ?: 0
 
-/**
- * 列表模式切换器：一条磨砂胶囊里两等分「倒计时 / 循环任务」，各自带当前空间的条数。
- * 选中段用主色淡底 + 主色粗字，未选中段透明；文字在各自半区内水平、垂直双居中，与分类行同一套 frostedPanel 风格。
- *
- * 字号口径（2026-11-25 定案，勿回退）：标题用 titleMedium（16sp）+ 选中 SemiBold，
- * 数字不再是同行的裸小字，而是包成 20dp 高的药丸徽章——选中主色实心 + onPrimary 字，
- * 未选中 surfaceContainerHigh 灰底 + onSurfaceVariant 字。
- * 原方案是标题 bodyMedium(14sp) 紧跟 labelMedium(12sp) 裸数字，用户反馈「标题字太小」：
- * 数字以小字号紧跟标题会把标题的视觉尺寸一起拖小，所以字号和数字形态要一起改。
- * 徽章高度固定 20dp，不与标题行高（24sp）抢高度；整条高 46dp，与下方分类行同高（2026-11-30 定案）。
- */
-@Composable
-private fun ListModeSwitcher(
-    mode: String,
-    countdownCount: Int,
-    cycleCount: Int,
-    onChange: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier
-            .fillMaxWidth()
-            // 与分类行按钮同高：分类行里空间切换/归档按钮都是 46dp，这里对齐避免两行高矮不一。
-            // 用 heightIn(min) 而非 height：设置页字体放大到 1.3 倍时标题行高会超过 46dp，硬定高会裁字
-            .heightIn(min = 46.dp)
-            .frostedPanel()
-            .padding(3.dp),
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val tabs = listOf(
-            Triple(HomeFilterState.MODE_COUNTDOWN, "倒计时", countdownCount),
-            Triple(HomeFilterState.MODE_CYCLE, "循环任务", cycleCount),
-        )
-        tabs.forEach { (modeKey, label, count) ->
-            val active = mode == modeKey
-            Row(
-                Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(15.dp))
-                    .background(
-                        if (active) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f)
-                        else Color.Transparent,
-                    )
-                    .clickable { onChange(modeKey) }
-                    // 46 - 外圈 3dp×2 = 40dp 可用；标题行高 24dp，上下各留 8dp 正好撑满
-                    .padding(vertical = 8.dp),
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    label,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                    color = if (active) MaterialTheme.colorScheme.primary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
-                Spacer(Modifier.width(6.dp))
-                Box(
-                    Modifier
-                        .height(20.dp)
-                        .widthIn(min = 20.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(
-                            if (active) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.surfaceContainerHigh,
-                        )
-                        .padding(horizontal = 6.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        "$count",
-                        style = MaterialTheme.typography.labelMedium.copy(
-                            fontSize = 13.sp,
-                            lineHeight = 16.sp,
-                        ),
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (active) MaterialTheme.colorScheme.onPrimary
-                        else MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                    )
-                }
-            }
-        }
-    }
-}
 
-/**
- * 底部浮动操作区：搜索胶囊 + 独立拍照圆钮 + 绿色新增圆钮。
- *
- * 三者各自成块浮在内容之上（不共用一条底板），高度统一 46dp（2026-11-30 定案，
- * 与分类行/切换栏同高）、间距统一 10dp，固定吸底不随列表滚动；搜索占满左侧剩余宽度，拍照夹在中间。
- * 整条背后压一层「透明 → 背景色」的渐隐，列表滚到底时自然化开，不会撞到按钮上。
- * 键盘弹出时被顶到键盘上方，边输边看结果。
- *
- * 搜索胶囊自己就是切分类的手势面（不再有单独的分类指示胶囊），两种状态靠提示文案区分：
- * - 未进入搜索：「滑动切换分类/点击输入文字」，左右滑动切分类，点一下进入搜索模式；
- * - 已进入搜索：「输入文字搜索物品/上滑退出搜索」，上滑清空输入并退出搜索，回到可滑动状态。
- *
- * 搜索模式 = 输入框有焦点，或搜索词还没清空。键盘收起时按有没有字分流：
- * 还有字就留在搜索模式（保留筛选结果）并顺手摘掉焦点，空了才清空并整体退出。
- */
-@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
-@Composable
-private fun HomeFloatingBar(
-    keyword: String,
-    onKeywordChange: (String) -> Unit,
-    onOcr: () -> Unit,
-    onAdd: () -> Unit,
-    /** 左右滑动切分类：step = 1 下一个 / -1 上一个。 */
-    onStep: (Int) -> Unit,
-    /** 只有一个可切分类时不必接管横滑。 */
-    canSwitch: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    val focusRequester = remember { FocusRequester() }
-    val focusManager = LocalFocusManager.current
-    val keyboard = LocalSoftwareKeyboardController.current
-    // 手势和退出都跑在协程里，用 rememberUpdatedState 保证读到最新回调
-    val latestStep by rememberUpdatedState(onStep)
-    val latestChange by rememberUpdatedState(onKeywordChange)
-    // 是否处于「输入文字搜索」模式：输入框有焦点，或有未清空的搜索词（键盘收起后仍保留结果）
-    var focused by remember { mutableStateOf(false) }
-    val searching = focused || keyword.isNotEmpty()
-    val swipeThreshold = with(LocalDensity.current) { 40.dp.toPx() }
-    val exitSearch = {
-        latestChange("")
-        focusManager.clearFocus()
-        keyboard?.hide()
-    }
-    // 键盘从「显示」变「收起」时按搜索词分流：系统返回键收键盘时焦点往往还留在输入框上，
-    // 只靠 onFocusChanged 收不到。先等键盘真正出现过一次，避免刚聚焦时的那一帧误判；
-    // 收起时还有字 → 留在搜索模式并摘掉焦点（keyword 变化也触发，兜住键盘收起后点 × 清空的情况），
-    // 空了才整体退出。
-    val imeVisible = WindowInsets.isImeVisible
-    var imeShown by remember { mutableStateOf(false) }
-    LaunchedEffect(imeVisible, searching, keyword) {
-        when {
-            !searching -> imeShown = false
-            imeVisible -> imeShown = true
-            // 收起时空了 → 整体退出；还有字 → 留在搜索模式，只把焦点摘掉
-            imeShown && keyword.isEmpty() -> exitSearch()
-            imeShown -> focusManager.clearFocus()
-        }
-    }
-
-    Box(
-        modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .imePadding()
-            // 底板彻底透明：只有三个控件本身浮在内容上，列表内容从它们之间和下面穿过
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-    ) {
-        Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            // 搜索胶囊：半透明磨砂白 + 亮边 + 柔和投影，没有底板也不会糊在内容里。
-            // 未聚焦时它是「切分类的手势面」，聚焦后才变输入框：
-            // 点图标/留白也要能进搜索，所以胶囊自己带一颗无涟漪的点击（把焦点交给输入框）。
-            Box(
-                Modifier
-                    .weight(1f)
-                    // 必须固定高度：外层 Box 给的是不限高约束，heightIn(min) 会让胶囊撑满整屏
-                    .height(46.dp)
-                    .frostedPanel(RoundedCornerShape(23.dp))
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                    ) {
-                        // 已在搜索模式（键盘收起但仍有词）：先清焦点再要回，才能重新拉起键盘
-                        if (searching) focusManager.clearFocus()
-                        focusRequester.requestFocus()
-                    }
-                    .pointerInput(searching, canSwitch) {
-                        // 都挂在 Initial 阶段手工判方向：子节点（输入框/点击态）拿不到未消费的位移
-                        if (searching) {
-                            // 上滑 = 清空输入并退出搜索；横向拖动不接管，交给文字选择
-                            awaitEachGesture {
-                                val down = awaitFirstDown(
-                                    requireUnconsumed = false, pass = PointerEventPass.Initial,
-                                )
-                                var dx = 0f
-                                var dy = 0f
-                                var minDy = 0f
-                                var capturing = false
-                                var done = false
-                                while (!done) {
-                                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                    val delta = change.positionChangeIgnoreConsumed()
-                                    dx += delta.x
-                                    dy += delta.y
-                                    // 记下滑得最高的一刻：回拖一点也不影响判定
-                                    minDy = minOf(minDy, dy)
-                                    if (!capturing &&
-                                        -minDy > viewConfiguration.touchSlop &&
-                                        -minDy > abs(dx)
-                                    ) {
-                                        capturing = true
-                                    }
-                                    if (capturing) change.consume()
-                                    if (change.changedToUpIgnoreConsumed()) done = true
-                                }
-                                if (capturing && -minDy >= swipeThreshold) exitSearch()
-                            }
-                        } else if (canSwitch) {
-                            // 未聚焦：左右滑动按段切分类，一次拖动可以连切多格，走到头绕回
-                            awaitEachGesture {
-                                val down = awaitFirstDown(
-                                    requireUnconsumed = false, pass = PointerEventPass.Initial,
-                                )
-                                var acc = 0f
-                                var dxSum = 0f
-                                var dySum = 0f
-                                var decided = false
-                                var capturing = false
-                                var done = false
-                                while (!done) {
-                                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                    val delta = change.positionChangeIgnoreConsumed()
-                                    dxSum += abs(delta.x)
-                                    dySum += abs(delta.y)
-                                    // 先判方向：横向意图更明显才接管，否则放手（点击也走别的路）
-                                    if (!decided && (dxSum > viewConfiguration.touchSlop ||
-                                            dySum > viewConfiguration.touchSlop)
-                                    ) {
-                                        decided = true
-                                        capturing = dxSum > dySum
-                                        if (!capturing) done = true
-                                    }
-                                    if (capturing) {
-                                        acc += delta.x
-                                        change.consume()
-                                        // 手指左滑 = 看下一个分类，右滑 = 看上一个
-                                        while (acc <= -swipeThreshold) {
-                                            latestStep(1)
-                                            acc += swipeThreshold
-                                        }
-                                        while (acc >= swipeThreshold) {
-                                            latestStep(-1)
-                                            acc -= swipeThreshold
-                                        }
-                                    }
-                                    if (change.changedToUpIgnoreConsumed()) done = true
-                                }
-                            }
-                        }
-                    },
-            ) {
-                Row(
-                    Modifier
-                        .fillMaxSize()
-                        // 图标占位收窄：左侧 12dp、图标 17dp、与文字间距 6dp，把宽度留给提示文案
-                        .padding(start = 12.dp, end = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        Icons.Filled.Search,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(17.dp),
-                    )
-                    Spacer(Modifier.width(6.dp))
-                    Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) {
-                        if (keyword.isEmpty()) {
-                            Text(
-                                // 提示文案随模式切换：前半句是当前手势，后半句是下一步
-                                if (searching) "输入搜索物品/上滑退出搜索"
-                                else "滑动切换分类/点击搜索物品",
-                                style = MaterialTheme.typography.bodyMedium,
-                                fontSize = 13.sp,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                        BasicTextField(
-                            value = keyword,
-                            onValueChange = onKeywordChange,
-                            singleLine = true,
-                            textStyle = LocalTextStyle.current.copy(
-                                color = MaterialTheme.colorScheme.onSurface,
-                                fontSize = 15.sp,
-                            ),
-                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .focusRequester(focusRequester)
-                                .onFocusChanged { focused = it.isFocused },
-                        )
-                    }
-                    if (keyword.isNotEmpty()) {
-                        IconButton(
-                            onClick = { onKeywordChange("") },
-                            modifier = Modifier.size(28.dp),
-                        ) {
-                            Icon(
-                                Icons.Filled.Close,
-                                contentDescription = "清空搜索",
-                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.size(16.dp),
-                            )
-                        }
-                    }
-                }
-            }
-            // 拍照：从搜索框里独立出来的浮动圆钮，夹在搜索和新增中间
-            FrostedCircleButton(
-                size = 46.dp,
-                description = "拍照识别",
-                onClick = onOcr,
-            ) {
-                CameraGlyph(
-                    color = MaterialTheme.colorScheme.primary,
-                    holeColor = MaterialTheme.colorScheme.surface,
-                    modifier = Modifier.size(20.dp),
-                )
-            }
-            // 新增：白底磨砂 + 主色 + 号
-            FrostedCircleButton(
-                size = 46.dp,
-                description = "新增",
-                onClick = onAdd,
-            ) {
-                Icon(
-                    Icons.Filled.Add,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(22.dp),
-                )
-            }
-        }
-    }
-}
-
-// FloatCircleButton 已提取到 Common.kt 的 FrostedCircleButton（管理页新增圆钮共用）
-
-/**
- * 切分类的进场效果：整块内容沿滑动方向滑入并淡入（progress 为 0 时完全归位）。
- * 读的是 [Animatable] 的值，在 draw 阶段才订阅，不会每帧触发重组。
- */
-private fun Modifier.categorySlide(progress: () -> Float, shiftPx: Float): Modifier =
-    graphicsLayer {
-        val p = progress()
-        translationX = p * shiftPx
-        alpha = 1f - 0.6f * abs(p)
-    }
-
-/**
- * 整页右滑 = 在倒计时/循环任务之间切换；切换分类改为底部的指示胶囊，
- * 左滑不接管，交给列表行自己的左滑归档/删除。
- *
- * 为什么要在 Initial 阶段手工判定：列表行的横向手势归行内 anchoredDraggable（两个方向都会被它
- * 吃掉），普通 drag 检测挂在父亲上抢不过子节点。这里先在 Initial 阶段看一眼方向——向右才
- * consume（行拿到的位移已被消费，不会跟着动），向左/上下直接放手，删除和滚动完全不受影响。
- */
-@Composable
-private fun Modifier.swipeRightToToggleListMode(onSwipeRight: () -> Unit): Modifier {
-    val latest by rememberUpdatedState(onSwipeRight)
-    val threshold = with(LocalDensity.current) { 36.dp.toPx() }
-    return pointerInput(Unit) {
-        val slop = viewConfiguration.touchSlop
-        awaitEachGesture {
-            val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
-            var dx = 0f
-            var dy = 0f
-            var decided = false
-            var capturing = false
-            var done = false
-            while (!done) {
-                val event = awaitPointerEvent(PointerEventPass.Initial)
-                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                val delta = change.positionChangeIgnoreConsumed()
-                dx += delta.x
-                dy += delta.y
-                if (!decided && (abs(dx) > slop || abs(dy) > slop)) {
-                    decided = true
-                    // 只有明确「向右且比上下位移更大」才接管，其余一律放手
-                    capturing = dx > 0 && dx > abs(dy)
-                    if (!capturing) done = true
-                }
-                if (capturing) change.consume()
-                if (change.changedToUpIgnoreConsumed()) done = true
-            }
-            if (capturing && dx >= threshold) latest()
-        }
-    }
-}
 
 /** 分类/空间下拉里的记录数：右对齐的灰色小字，0 条时更淡。归档页也用它。 */
 @Composable
@@ -1856,47 +1411,6 @@ internal fun CountBadge(count: Int) {
     )
 }
 
-/**
- * 参考稿统计卡：白底、居中彩色数字 + 灰色标签。
- * 尺寸固定成一套紧凑值（原来 5 张时的规格）——张数变化时行高、字号都不变，
- * 不要再按张数切换大小，否则选卡数量一变整条统计栏就跟着长高/变矮。
- */
-@Composable
-private fun StatCardView(
-    count: Int,
-    label: String,
-    accent: Color,
-    modifier: Modifier = Modifier,
-) {
-    // 与搜索框、分类行同一套磨砂浮起效果：半透明面板 + 立体描边 + 柔投影。
-    // 统计卡要放大数字，透太多会掉可读性，所以面板压得更实（0.92）
-    Box(modifier.frostedPanel(fillAlpha = 0.92f)) {
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 8.dp, vertical = 10.dp)
-        ) {
-            Text(
-                "$count",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = accent,
-                maxLines = 1,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                label,
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
-        }
-    }
-}
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class)
 @Composable
@@ -2425,164 +1939,3 @@ internal fun androidx.compose.foundation.layout.RowScope.SelectionAction(
     }
 }
 
-/**
- * 多选批量改空间。
- * 列表只给「已有空间 + 未分配」，与单据的空间语义一致；要新建空间去「管理空间」。
- */
-@Composable
-private fun BatchSpaceDialog(count: Int, onPick: (String) -> Unit, onDismiss: () -> Unit) {
-    val store = ExpiryStore.get()
-    val state by store.state.collectAsStateWithLifecycle()
-    val options = remember(state) { store.spaceOptions() }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("移动 $count 件到") },
-        text = {
-            Column(
-                Modifier
-                    .heightIn(max = 320.dp)
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                for (space in options) {
-                    PickRow(space.label, space.color) { onPick(space.id) }
-                }
-                PickRow(
-                    Spaces.UNASSIGNED_LABEL,
-                    Spaces.UNASSIGNED_COLOR,
-                ) { onPick("") }
-            }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
-        },
-    )
-}
-
-/** 多选批量改分类。 */
-@Composable
-private fun BatchCategoryDialog(count: Int, onPick: (String) -> Unit, onDismiss: () -> Unit) {
-    val store = ExpiryStore.get()
-    val state by store.state.collectAsStateWithLifecycle()
-    val options = remember(state) { store.categoryOptions() }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("改为分类（$count 件）") },
-        text = {
-            Column(
-                Modifier
-                    .heightIn(max = 320.dp)
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                for (option in options) {
-                    PickRow(option.label, option.color) { onPick(option.id) }
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
-        },
-    )
-}
-
-/** 按空间分享：选空间 → 把该空间的物品整体带给传输页。 */
-@Composable
-private fun ShareSpaceDialog(onPick: (String) -> Unit, onDismiss: () -> Unit) {
-    val store = ExpiryStore.get()
-    val state by store.state.collectAsStateWithLifecycle()
-    val options = remember(state) { store.spaceOptions() }
-    // 只算未归档的：与「发送」实际带走的条数一致
-    val total = store.itemsInSpace(Spaces.ALL).size
-    val unassigned = store.itemsInSpace("").size
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("按空间分享") },
-        text = {
-            Column(
-                Modifier
-                    .heightIn(max = 340.dp)
-                    .verticalScroll(rememberScrollState()),
-            ) {
-                Text(
-                    "选一个空间，把它下面的物品整体发到对方设备",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Spacer(Modifier.height(8.dp))
-                if (total == 0) {
-                    Text(
-                        "还没有任何物品可以分享",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                for (space in options) {
-                    val count = store.itemsInSpace(space.id).size
-                    if (count > 0) {
-                        PickRow(space.label, space.color, trailing = "$count 件") { onPick(space.id) }
-                    }
-                }
-                if (unassigned > 0) {
-                    PickRow(
-                        Spaces.UNASSIGNED_LABEL,
-                        Spaces.UNASSIGNED_COLOR,
-                        trailing = "$unassigned 件",
-                    ) { onPick("") }
-                }
-            }
-        },
-        confirmButton = {},
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("取消") }
-        },
-    )
-}
-
-/** 弹窗里的可点选行：颜色点 + 名称 + 可选右侧计数。 */
-@Composable
-private fun PickRow(
-    label: String,
-    color: String,
-    trailing: String? = null,
-    onClick: () -> Unit,
-) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 4.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(Modifier.size(10.dp).background(hexColor(color), RoundedCornerShape(5.dp)))
-        Spacer(Modifier.width(10.dp))
-        Text(
-            label,
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f),
-        )
-        if (trailing != null) {
-            Text(
-                trailing,
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
-}
-
-/** 从 Compose 的 Context 向上找 Activity（可能被 ContextThemeWrapper 包裹）。 */
-private fun Context.findActivity(): Activity? {
-    var ctx: Context = this
-    while (ctx is ContextWrapper) {
-        if (ctx is Activity) return ctx
-        ctx = ctx.baseContext
-    }
-    return ctx as? Activity
-}

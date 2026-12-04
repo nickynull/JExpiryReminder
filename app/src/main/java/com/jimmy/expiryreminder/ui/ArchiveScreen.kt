@@ -77,6 +77,18 @@ import com.jimmy.expiryreminder.core.Categories
 import com.jimmy.expiryreminder.core.ExpiryStatus
 import com.jimmy.expiryreminder.core.ExpiryStore
 import com.jimmy.expiryreminder.core.Spaces
+import com.jimmy.expiryreminder.core.archivedItemsInSpace
+import com.jimmy.expiryreminder.core.categoryColorOf
+import com.jimmy.expiryreminder.core.categoryOf
+import com.jimmy.expiryreminder.core.categoryOptions
+import com.jimmy.expiryreminder.core.removeItem
+import com.jimmy.expiryreminder.core.removeItems
+import com.jimmy.expiryreminder.core.setItemsArchived
+import com.jimmy.expiryreminder.core.spaceColorOf
+import com.jimmy.expiryreminder.core.spaceLabelOf
+import com.jimmy.expiryreminder.core.spaceOf
+import com.jimmy.expiryreminder.core.spaceOptions
+import com.jimmy.expiryreminder.core.archivedCountInSpace
 import com.jimmy.expiryreminder.notify.ReminderService
 import kotlinx.coroutines.launch
 

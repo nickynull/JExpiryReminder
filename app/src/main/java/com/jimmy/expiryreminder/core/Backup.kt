@@ -1,5 +1,8 @@
 package com.jimmy.expiryreminder.core
 
+import com.jimmy.expiryreminder.core.applyMergedDataJson
+import com.jimmy.expiryreminder.core.reload
+
 import android.content.Context
 import android.net.Uri
 import com.jimmy.expiryreminder.BuildConfig

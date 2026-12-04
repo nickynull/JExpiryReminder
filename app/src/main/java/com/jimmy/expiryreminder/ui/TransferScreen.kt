@@ -60,6 +60,13 @@ import com.jimmy.expiryreminder.core.Spaces
 import com.jimmy.expiryreminder.core.TransferManager
 import com.jimmy.expiryreminder.core.TransferPayload
 import com.jimmy.expiryreminder.core.TransferServer
+import com.jimmy.expiryreminder.core.addSpace
+import com.jimmy.expiryreminder.core.getItem
+import com.jimmy.expiryreminder.core.itemCountInSpace
+import com.jimmy.expiryreminder.core.itemsInSpace
+import com.jimmy.expiryreminder.core.spaceColorOf
+import com.jimmy.expiryreminder.core.spaceLabelOf
+import com.jimmy.expiryreminder.core.spaceOptions
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 

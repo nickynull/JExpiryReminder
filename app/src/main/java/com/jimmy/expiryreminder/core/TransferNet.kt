@@ -1,5 +1,7 @@
 package com.jimmy.expiryreminder.core
 
+import com.jimmy.expiryreminder.core.itemsInSpace
+
 import android.content.Context
 import android.net.nsd.NsdManager
 import android.net.nsd.NsdServiceInfo

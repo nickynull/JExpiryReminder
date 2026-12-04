@@ -70,6 +70,18 @@ import com.jimmy.expiryreminder.core.CategoryDef
 import com.jimmy.expiryreminder.core.CategoryNameError
 import com.jimmy.expiryreminder.core.ExpiryStore
 import com.jimmy.expiryreminder.core.remindDaysSummary
+import com.jimmy.expiryreminder.core.addCategory
+import com.jimmy.expiryreminder.core.categoryColorOf
+import com.jimmy.expiryreminder.core.categoryOptions
+import com.jimmy.expiryreminder.core.defaultLabelOf
+import com.jimmy.expiryreminder.core.defaultRemindDaysOf
+import com.jimmy.expiryreminder.core.isBuiltinCategory
+import com.jimmy.expiryreminder.core.removeCategory
+import com.jimmy.expiryreminder.core.renameCategory
+import com.jimmy.expiryreminder.core.reorderCategories
+import com.jimmy.expiryreminder.core.resetCategoryLabel
+import com.jimmy.expiryreminder.core.setCategoryColor
+import com.jimmy.expiryreminder.core.setCategoryRemindDefaults
 import kotlinx.coroutines.launch
 
 /**

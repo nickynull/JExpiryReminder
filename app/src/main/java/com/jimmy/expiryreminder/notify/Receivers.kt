@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import com.jimmy.expiryreminder.core.ExpiryStore
 import com.jimmy.expiryreminder.core.SettingsStore
+import com.jimmy.expiryreminder.core.load
+import com.jimmy.expiryreminder.core.markNotified
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob

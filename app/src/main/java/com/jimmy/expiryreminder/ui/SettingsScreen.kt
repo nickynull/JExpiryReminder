@@ -86,6 +86,7 @@ import com.jimmy.expiryreminder.core.Backup
 import com.jimmy.expiryreminder.core.ExpiryStore
 import com.jimmy.expiryreminder.core.SettingsStore
 import com.jimmy.expiryreminder.core.StatCard
+import com.jimmy.expiryreminder.core.clearItems
 import com.jimmy.expiryreminder.widget.ExpiryWidgetBase
 import com.jimmy.expiryreminder.widget.ExpiryWidgetCalendar
 import com.jimmy.expiryreminder.notify.ReminderService

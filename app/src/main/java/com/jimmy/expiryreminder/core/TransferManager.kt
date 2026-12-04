@@ -1,5 +1,8 @@
 package com.jimmy.expiryreminder.core
 
+import com.jimmy.expiryreminder.core.itemsInSpace
+import com.jimmy.expiryreminder.core.spaceLabelOf
+
 import android.content.Context
 import android.os.Build
 import kotlinx.coroutines.CoroutineScope

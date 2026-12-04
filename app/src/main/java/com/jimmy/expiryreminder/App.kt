@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import com.jimmy.expiryreminder.core.ExpiryStore
 import com.jimmy.expiryreminder.core.SettingsStore
+import com.jimmy.expiryreminder.core.load
 import com.jimmy.expiryreminder.notify.ReminderService
 import com.jimmy.expiryreminder.widget.ExpiryWidgetBase
 import com.jimmy.expiryreminder.widget.WidgetPrefs

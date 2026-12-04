@@ -225,4 +225,47 @@ class SpaceSyncTest {
         assertEquals(1, plan.added)
         assertTrue(plan.decisions.isEmpty())
     }
+
+    @Test
+    fun `时间戳相等时跳过，不产生无谓覆盖`() {
+        val same = "2026-11-10T10:00:00"
+        val local = listOf(item("牛奶", updatedAt = same, id = "local_milk"))
+        val plan = SpaceSync.plan(local, listOf(item("牛奶", updatedAt = same, id = "remote_same")), "sp_a")
+        assertEquals(TransferPayload.ImportAction.skip, plan.decisions["remote_same"]?.action)
+        assertEquals(0, plan.updated)
+    }
+
+    @Test
+    fun `本机同键多条时取先入者作为覆盖目标`() {
+        // putIfAbsent：本机重复指纹只认第一条，避免覆盖目标在不同 id 间摇摆
+        val local = listOf(
+            item("牛奶", updatedAt = "2026-11-08T00:00:00", id = "first"),
+            item("牛奶", updatedAt = "2026-11-09T00:00:00", id = "second"),
+        )
+        val incoming = item("牛奶", updatedAt = "2026-11-11T00:00:00", id = "remote")
+        val plan = SpaceSync.plan(local, listOf(incoming), "sp_a")
+
+        assertEquals("first", plan.decisions["remote"]?.localId)
+        assertEquals(1, plan.updated) // 只算一次，不因本机重复而翻倍
+    }
+
+    @Test
+    fun `混合批次分别给出新增覆盖跳过三种决策`() {
+        val local = listOf(
+            item("面包", updatedAt = "2026-11-01T00:00:00", id = "l_upd"),
+            item("苹果", updatedAt = "2026-11-20T00:00:00", id = "l_skip"),
+        )
+        val incoming = listOf(
+            item("鸡蛋", id = "r_new"),                                   // 本机无 → 新增
+            item("面包", updatedAt = "2026-11-10T00:00:00", id = "r_upd"),  // 对方新 → 覆盖
+            item("苹果", updatedAt = "2026-11-02T00:00:00", id = "r_skip"), // 对方旧 → 跳过
+        )
+        val plan = SpaceSync.plan(local, incoming, "sp_a")
+
+        assertEquals(1, plan.added)
+        assertEquals(1, plan.updated)
+        assertEquals(TransferPayload.ImportAction.overwrite, plan.decisions["r_upd"]?.action)
+        assertEquals(TransferPayload.ImportAction.skip, plan.decisions["r_skip"]?.action)
+        assertFalse(plan.decisions.containsKey("r_new")) // 新增不进 decisions
+    }
 }
