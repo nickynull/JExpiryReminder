@@ -29,6 +29,7 @@ import androidx.compose.foundation.gestures.anchoredDraggable
 import androidx.compose.foundation.gestures.animateTo
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -897,7 +898,16 @@ fun HomeScreen(
                                 Text(
                                     "到期提醒",
                                     style = PageTitleStyle,
-                                    modifier = Modifier.weight(1f),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        // 双击标题回顶：只挂标题文字区（weight(1f) 占满按钮组左侧全部空间），
+                                        // 右侧按钮组各自 clickable 消费事件，不会误触发；
+                                        // 回顶走 scrollTopPending 指令，与定位串行（2026-12-04 定案）
+                                        .pointerInput(Unit) {
+                                            detectTapGestures(
+                                                onDoubleTap = { scrollTopPending = true },
+                                            )
+                                        },
                                 )
                                 // 标题块与右侧按钮组之间留固定呼吸位，标题长短都不挤在一起
                                 Spacer(Modifier.width(6.dp))
