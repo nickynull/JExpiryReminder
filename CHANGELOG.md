@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.8.1](https://github.com/nickynull/JExpiryReminder/compare/v2.8.0...v2.8.1) (2026-12-06)
+
+
+### Bug Fixes
+
+* **widget:** 跨天时组件日期不刷新，增加链式零点闹钟 ([8717ae4](https://github.com/nickynull/JExpiryReminder/commit/8717ae4727c28ead833a730880f72929448022ba))
+
 ## [2.8.0](https://github.com/nickynull/JExpiryReminder/compare/v2.7.0...v2.8.0) (2026-12-04)
 
 
