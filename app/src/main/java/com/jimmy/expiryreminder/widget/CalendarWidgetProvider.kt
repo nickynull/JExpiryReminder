@@ -364,11 +364,12 @@ class CalendarWidgetService : RemoteViewsService() {
             showDate = WidgetPrefs.calendarShowDate(context)
             val dark = WidgetTheme.isDark(context)
             // 列表重绑是实测可用的刷新路径（见 pushViews 注释）：这里顺手把右侧
-            // 静态日历格直接推一遍，圆标与列表同源刷新。签名含显示模式与深浅色：
-            // 切模式/切主题后即使数据未变，也会触发一次直推，按钮字样/列表文字/
-            // 卡片底色同步换（2026-11-30 教训：签名不含主题时切深浅色静态格不刷）。
-            val sig = showDate.toString() + "|" + dark + "|" + snapshot.days.entries
-                .joinToString(",") { "${it.key}:${it.value.count}:${it.value.status}" }
+            // 静态日历格直接推一遍，圆标与列表同源刷新。签名含今天日期、显示模式
+            // 与深浅色：跨天后即使数据未变，重绑时签名也会变并触发一次直推——
+            // ColorOS 上广播→updateAppWidget 静态格不刷，头部日期/今天高亮全靠这条；
+            // 切模式/切主题后同理（2026-11-30 教训：签名不含主题时切深浅色静态格不刷）。
+            val sig = LocalDate.now().toString() + "|" + showDate.toString() + "|" + dark + "|" +
+                snapshot.days.entries.joinToString(",") { "${it.key}:${it.value.count}:${it.value.status}" }
             if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID && sig != lastDaysSig) {
                 lastDaysSig = sig
                 ExpiryWidgetCalendar.pushViews(context, appWidgetId)

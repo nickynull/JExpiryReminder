@@ -63,6 +63,12 @@ object ReminderService {
     /** 链式补排用的 requestCode，独立于提醒 id，cancelAll 不会动它。 */
     const val REFILL_REQUEST_CODE = 1999999998
 
+    /** 每天零点跨天闹钟的 requestCode，同样独立于提醒 id，cancelAll 不会动它。 */
+    const val MIDNIGHT_REQUEST_CODE = 1999999997
+
+    /** 跨天闹钟比零点晚多少触发：避开系统对时/边界竞态，晚 10 秒无感知。 */
+    const val MIDNIGHT_DELAY_MS = 10_000L
+
     /** 触发后延迟多久补排：等同一时刻的其它闹钟都投递完，避免被 cancelAll 一起清掉。 */
     const val REFILL_DELAY_MS = 45_000L
 
@@ -337,6 +343,38 @@ object ReminderService {
             .setAction(AlarmReceiver.ACTION_REFILL)
         val pi = PendingIntent.getBroadcast(
             context, REFILL_REQUEST_CODE, intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        try {
+            if (canScheduleExact(context)) {
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+            } else {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+            }
+        } catch (_: SecurityException) {
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+        }
+    }
+
+    /**
+     * 每天零点（+10s）的跨天闹钟：自然跨天时系统不会向后台应用投递任何广播
+     * （ACTION_DATE_CHANGED 在 Android 8+ 不再免豁免投递，updatePeriodMillis
+     * 在 Doze/国产 ROM 夜间省电下也不会准时跑），而日历组件的头部日期、农历、
+     * 「今天」高亮、今日列表全依赖「当天」计算——没有这条闹钟，组件会停在昨天，
+     * 直到下一次数据变化才被顺带刷新。
+     *
+     * 链式设计：触发后走 [AlarmReceiver.ACTION_MIDNIGHT] → rescheduleAll →
+     * 这里再次被调用排下一天，所以只要任意一次 rescheduleAll（开机/改时间/
+     * 时区/升级/提醒补排/打开 App）跑过，闹钟就永远续得上。
+     */
+    fun scheduleMidnightRefresh(context: Context) {
+        val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        val triggerAt = LocalDate.now().plusDays(1)
+            .atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() + MIDNIGHT_DELAY_MS
+        val intent = Intent(context, AlarmReceiver::class.java)
+            .setAction(AlarmReceiver.ACTION_MIDNIGHT)
+        val pi = PendingIntent.getBroadcast(
+            context, MIDNIGHT_REQUEST_CODE, intent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
         )
         try {

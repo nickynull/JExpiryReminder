@@ -8,6 +8,7 @@ import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 import com.jimmy.expiryreminder.MainActivity
 import com.jimmy.expiryreminder.R
+import java.time.LocalDate
 
 /** 给小组件的 ListView 提供数据；列表滑动由启动器原生处理。 */
 class ExpiryWidgetService : RemoteViewsService() {
@@ -54,10 +55,12 @@ class ExpiryWidgetService : RemoteViewsService() {
             }
             compact = ExpiryWidgetBase.isCompact(options)
 
-            // 与日历组件同一套机制：签名含模式与主题，重绑时若变化就直推整卡，
-            // 保证头部「天/日」按钮字样与列表行同源刷新。
+            // 与日历组件同一套机制：签名含今天日期、模式与主题，重绑时若变化就直推
+            // 整卡，保证头部「天/日」按钮字样与列表行同源刷新；签名含今天日期是
+            // 为了跨天后（零点闹钟触发重排）即使数据未变也会直推一次，倒计时行
+            // 的「N 天」在 ColorOS 上才能翻到新一天。
             val dark = WidgetTheme.isDark(context)
-            val sig = showDate.toString() + "|" + dark
+            val sig = LocalDate.now().toString() + "|" + showDate.toString() + "|" + dark
             if (id != AppWidgetManager.INVALID_APPWIDGET_ID && sig != lastSig) {
                 lastSig = sig
                 ExpiryWidgetBase.pushViews(context, id)

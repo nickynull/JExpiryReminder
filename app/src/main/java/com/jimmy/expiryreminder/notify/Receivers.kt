@@ -22,6 +22,9 @@ class AlarmReceiver : BroadcastReceiver() {
         /** 链式补排：触发后延迟几分钟整包重排，把后续提醒重新排满。 */
         const val ACTION_REFILL = "com.jimmy.expiryreminder.ACTION_REFILL"
 
+        /** 跨天闹钟（每天零点后由 [ReminderService.scheduleMidnightRefresh] 链式排程）。 */
+        const val ACTION_MIDNIGHT = "com.jimmy.expiryreminder.ACTION_MIDNIGHT"
+
         const val EXTRA_KEY = "key"
         const val EXTRA_ITEM_ID = "itemId"
         const val EXTRA_ID = "id"
@@ -32,7 +35,8 @@ class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
             ACTION_FIRE -> handleFire(context, intent)
-            ACTION_REFILL -> handleRefill(context)
+            ACTION_REFILL -> handleReschedule(context)
+            ACTION_MIDNIGHT -> handleReschedule(context)
         }
     }
 
@@ -65,7 +69,7 @@ class AlarmReceiver : BroadcastReceiver() {
         }
     }
 
-    private fun handleRefill(context: Context) {
+    private fun handleReschedule(context: Context) {
         val appContext = context.applicationContext
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
@@ -98,6 +102,9 @@ internal suspend fun rescheduleAll(context: Context) {
     // 桌面小组件跟着重排刷新：跨天/时间变化后头部日期、农历、今日列表都要重渲染
     com.jimmy.expiryreminder.widget.ExpiryWidgetBase.refreshAll(context)
     com.jimmy.expiryreminder.widget.ExpiryWidgetCalendar.refreshAll(context)
+    // 链式排程下一个零点的跨天闹钟（自然跨天时系统不会发任何广播给后台应用，
+    // 组件的日期/今天高亮全靠这条闹钟触发重排刷新；顺带把下一次也排上）
+    ReminderService.scheduleMidnightRefresh(context)
 }
 
 /** 开机重排：系统重启后闹钟全部丢失，按当前数据重新排程。 */

@@ -93,6 +93,9 @@
         <!--
           其它会让排程失效的系统事件：精确闹钟授权变化（撤销时系统会取消全部精确闹钟）、
           系统时间/时区变更、覆盖安装升级。都只由系统发送，exported 保持 false。
+          DATE_CHANGED：跨天主通道是零点精确闹钟（ACTION_DATE_CHANGED 在 Android 8+
+          不在隐式广播豁免清单里，多数 ROM 不投递给 manifest receiver），这里只作
+          愿意投递的 ROM 上的额外兜底，收到即整包重排。
         -->
         <receiver
             android:name=".notify.ReminderSyncReceiver"
@@ -101,6 +104,7 @@
                 <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
                 <action android:name="android.intent.action.TIME_SET" />
                 <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.DATE_CHANGED" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
             </intent-filter>
         </receiver>

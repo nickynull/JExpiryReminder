@@ -69,6 +69,9 @@ class App : Application() {
                 settings.notifyEnabled.value, settings.notifyTime.value,
                 settings.useAlarmClock.value, settings.liveUpdateEnabled.value,
             )
+            // 启动时挂上每天零点的跨天闹钟：日历组件头部日期/今天高亮靠它跨天刷新，
+            // 触发后链式重排会再排下一天（见 ReminderService.scheduleMidnightRefresh）
+            ReminderService.scheduleMidnightRefresh(this@App)
         }
     }
 }
