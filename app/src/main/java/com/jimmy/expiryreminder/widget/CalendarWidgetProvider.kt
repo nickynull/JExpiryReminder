@@ -14,6 +14,7 @@ import android.widget.RemoteViewsService
 import com.jimmy.expiryreminder.MainActivity
 import com.jimmy.expiryreminder.R
 import com.jimmy.expiryreminder.core.ExpiryStatus
+import com.jimmy.expiryreminder.notify.ReminderService
 import java.time.LocalDate
 import java.time.YearMonth
 
@@ -47,7 +48,15 @@ class ExpiryWidgetCalendar : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
-        for (id in appWidgetIds) updateOne(context, appWidgetManager, id)
+        // 与三个列表组件同一套：30 分钟系统心跳顺手续排零点闹钟（链最多 30 分钟自愈），
+        // 再逐实例重渲染；排程带 pending 保护，不会推迟 Doze 延迟中的闹钟。
+        ReminderService.scheduleMidnightRefresh(context)
+        // 逐实例隔离：跨天批量刷新时，某个实例的 buildViews 若抛异常，
+        // 不能让同批次后面的实例全部不刷。
+        for (id in appWidgetIds) {
+            runCatching { updateOne(context, appWidgetManager, id) }
+                .onFailure { android.util.Log.w("CalWidget", "onUpdate id=$id failed", it) }
+        }
     }
 
     override fun onAppWidgetOptionsChanged(
@@ -69,7 +78,11 @@ class ExpiryWidgetCalendar : AppWidgetProvider() {
             val mgr = AppWidgetManager.getInstance(context)
             val ids = intent.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS)
                 ?: mgr.getAppWidgetIds(ComponentName(context, this::class.java))
-            for (id in ids) updateOne(context, mgr, id)
+            // 同上：一个实例失败不影响同批次的其它实例。
+            for (id in ids) {
+                runCatching { updateOne(context, mgr, id) }
+                    .onFailure { android.util.Log.w("CalWidget", "refresh id=$id failed", it) }
+            }
         } else if (intent.action == ACTION_TOGGLE_DATE_MODE) {
             // 切换钮：翻转全局显示模式（倒计时↔日期）后刷新所有实例。
             // updateOne = updateAppWidget（静态格+按钮字样）+ notifyAppWidgetViewDataChanged
@@ -311,14 +324,18 @@ class ExpiryWidgetCalendar : AppWidgetProvider() {
         )
 
         fun refreshAll(context: Context) {
-            val mgr = AppWidgetManager.getInstance(context)
-            val ids = mgr.getAppWidgetIds(ComponentName(context, ExpiryWidgetCalendar::class.java))
-            if (ids.isEmpty()) return
-            context.sendBroadcast(
-                Intent(context, ExpiryWidgetCalendar::class.java)
-                    .setAction(ACTION_REFRESH)
-                    .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids),
-            )
+            // 与列表类同一套隔离：跨天兜底调用点（Receiver 同步段 / onStart / onCreate）
+            // 不能被一次 Binder 异常打断，否则日历头部日期与今天高亮停在昨天。
+            runCatching {
+                val mgr = AppWidgetManager.getInstance(context)
+                val ids = mgr.getAppWidgetIds(ComponentName(context, ExpiryWidgetCalendar::class.java))
+                if (ids.isEmpty()) return@runCatching
+                context.sendBroadcast(
+                    Intent(context, ExpiryWidgetCalendar::class.java)
+                        .setAction(ACTION_REFRESH)
+                        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids),
+                )
+            }.onFailure { android.util.Log.w("CalWidget", "calendar refresh failed", it) }
         }
 
         /**
@@ -368,8 +385,11 @@ class CalendarWidgetService : RemoteViewsService() {
             // 与深浅色：跨天后即使数据未变，重绑时签名也会变并触发一次直推——
             // ColorOS 上广播→updateAppWidget 静态格不刷，头部日期/今天高亮全靠这条；
             // 切模式/切主题后同理（2026-11-30 教训：签名不含主题时切深浅色静态格不刷）。
+            // days 是 HashMap：按 key 排序后再拼签名，避免迭代顺序抖动造成无谓的整卡
+            // 直推（也避免不同实例因顺序不同而对同一份数据得出不同签名）。
             val sig = LocalDate.now().toString() + "|" + showDate.toString() + "|" + dark + "|" +
-                snapshot.days.entries.joinToString(",") { "${it.key}:${it.value.count}:${it.value.status}" }
+                snapshot.days.entries.sortedBy { it.key }
+                    .joinToString(",") { "${it.key}:${it.value.count}:${it.value.status}" }
             if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID && sig != lastDaysSig) {
                 lastDaysSig = sig
                 ExpiryWidgetCalendar.pushViews(context, appWidgetId)

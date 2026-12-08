@@ -353,14 +353,14 @@ data class ExpiryItem(
      */
     val syncId: String = "",
     /**
-     * 循环任务：到期不代表物品消耗完，完成本次维护（充电/清理/添置等）后进入下一周期。
+     * 周期提醒：到期不代表物品消耗完，完成本次维护（充电/清理/添置等）后进入下一周期。
      * 复用 productionDate 作为「上次完成日」、shelfLife + shelfLifeUnit 作为循环周期，
      * expireAt 始终由这两项推导，不额外引入多个周期字段，旧数据缺字段按普通物品读取。
      */
     val repeatEnabled: Boolean = false,
     /**
-     * 定点提醒时刻（"HH:mm"，空 = 未设置，仅循环任务可配置）。
-     * 设置后：该循环任务按提醒档位生成的触发日改在此时此刻提醒（未勾档位时默认按「当天」触发）；
+     * 定点提醒时刻（"HH:mm"，空 = 未设置，仅周期提醒可配置）。
+     * 设置后：该周期提醒按提醒档位生成的触发日改在此时此刻提醒（未勾档位时默认按「当天」触发）；
      * 未设置：沿用设置页的全局推送时刻。
      */
     val reminderTime: String = "",
@@ -495,8 +495,8 @@ data class ExpiryData(
  *
  * 注：v9 在本分支同时承载「rev/revision 时钟」与「分类默认提醒」两项上游先后引入的语义，
  * 因 DATA_VERSION 仅作落盘标记、不参与读取分支判断，合并后统一记为 v11 以区别于两侧历史版本。
- * v12 增加物品的 repeatEnabled 循环任务标记（旧数据缺字段按 false 读取，不改写历史数据）。
- * v13 增加循环任务的定点提醒时刻 reminderTime（旧数据缺字段按空读取，不改写历史数据）。
+ * v12 增加物品的 repeatEnabled 周期提醒标记（旧数据缺字段按 false 读取，不改写历史数据）。
+ * v13 增加周期提醒的定点提醒时刻 reminderTime（旧数据缺字段按空读取，不改写历史数据）。
  */
 const val DATA_VERSION = 13
 
@@ -556,9 +556,9 @@ object ExpiryCalc {
     }
 
     /**
-     * 循环任务的下次到期日：起始日 + 周期，**不**减一天。
+     * 周期提醒的下次到期日：起始日 + 周期，**不**减一天。
      *
-     * 与 [computeExpireAt] 的「含首尾」口径不同：循环任务按整天数推进，
+     * 与 [computeExpireAt] 的「含首尾」口径不同：周期提醒按整天数推进，
      * 起始日 11-10、周期 1 个月 → 12-10；周期 1 天 → 次日。
      */
     fun computeCycleExpireAt(productionDate: String, amount: Int, unit: ShelfLifeUnit): String {

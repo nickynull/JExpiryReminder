@@ -4,10 +4,13 @@ import android.app.AlarmManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.util.Log
 import com.jimmy.expiryreminder.core.ExpiryStore
 import com.jimmy.expiryreminder.core.SettingsStore
 import com.jimmy.expiryreminder.core.load
 import com.jimmy.expiryreminder.core.markNotified
+import com.jimmy.expiryreminder.widget.ExpiryWidgetBase
+import com.jimmy.expiryreminder.widget.ExpiryWidgetCalendar
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -36,7 +39,13 @@ class AlarmReceiver : BroadcastReceiver() {
         when (intent.action) {
             ACTION_FIRE -> handleFire(context, intent)
             ACTION_REFILL -> handleReschedule(context)
-            ACTION_MIDNIGHT -> handleReschedule(context)
+            // 这一条已投递（哪怕被 Doze 延迟到现在）：先消费标记，续排才能排下一天。
+            // 必须在 handleReschedule 之前——它同步段里的 scheduleMidnightRefresh
+            // 会读这个标记，不清就会把「下一天」误判成「已排」而跳过。
+            ACTION_MIDNIGHT -> {
+                ReminderService.clearMidnightPending(context)
+                handleReschedule(context)
+            }
         }
     }
 
@@ -71,6 +80,14 @@ class AlarmReceiver : BroadcastReceiver() {
 
     private fun handleReschedule(context: Context) {
         val appContext = context.applicationContext
+        // 统一不变量（2026-12-08 定案 + 复查补强）：凡是要执行 rescheduleAll 的入口，
+        // 都在 onReceive 同步阶段先做一次「跨天兜底」= 刷新桌面组件 + 续排零点闹钟。
+        // ACTION_MIDNIGHT（零点跨天触发）与 ACTION_REFILL（提醒补排）都走这里。
+        // 进程随时可能在 goAsync 协程跑完前被杀（Doze / 国产 ROM 省电 / 划掉后台 /
+        // store.load 抛异常）；进程常驻时 Application.onCreate 又不会重跑，若刷新只放在
+        // 协程里，当天组件就可能停在昨天。三个动作幂等、重复执行无害：组件刷新只发
+        // 广播，续排只读写轻量 SharedPreferences，不做 data.json 解析。
+        refreshWidgetsNow(appContext)
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
@@ -87,8 +104,49 @@ class AlarmReceiver : BroadcastReceiver() {
     }
 }
 
+/**
+ * 跨天兜底的两个核心动作，抽成一个在 onReceive 同步阶段执行的入口
+ * （只发广播 + 读写轻量 SharedPreferences，不解析 data.json，几毫秒内完成）：
+ * - 刷新四类桌面组件（头部日期/农历、今天高亮、今日列表、剩余天数都按「当天」计算）；
+ * - 续排下一天零点（+10s）的精确闹钟，自然跨天时系统不会给后台应用发任何广播。
+ *
+ * 2026-12-08 复查：原「统一不变量」只把续排提到 onReceive 同步阶段，组件刷新仍留在
+ * goAsync 协程里。进程常驻时 Application.onCreate 不会重跑，协程若在调度前被杀，
+ * 当天组件就停在昨天。刷新与续排性质完全相同（无 IO、幂等），一并提到同步阶段；
+ * rescheduleAll 开头仍再调一次，防御直接调用它的路径。
+ *
+ * 2026-12-08 二次审查：三个动作的顺序与异常边界同样关键——续排排最前、
+ * 且每个动作单独隔离。续排不依赖 AppWidgetManager，若排在两次刷新广播之后，
+ * 任一 Binder 异常都会让 onReceive 同步段崩溃、goAsync 协程不启动、零点闹钟链
+ * 直接断掉（明天不再自动刷新）；组件刷新也按「列表类 / 日历类」分别兜住，
+ * 一类失败不影响另一类。刷新与续排本身仍都是幂等、轻量操作。
+ *
+ * 日历单独再发一次自己的 ACTION_REFRESH 是历史设计（两个刷新广播并存），保持不动。
+ *
+ * 2026-12-08 P1 加固：续排已改用 `setAlarmClock`（抗 Doze），并在 ReminderService
+ * 内做 pending 保护——队列里已有一条更早、尚未消费的跨天闹钟时直接返回，任何同步
+ * 兜底都不会把正在被 Doze 延迟投递的那条覆盖成明天。组件 `onUpdate`（30 分钟系统
+ * 心跳）也会调它，闹钟链被 ROM 静默清掉后最多 30 分钟自愈。
+ */
+internal fun refreshWidgetsNow(context: Context) {
+    // 续排是链式跨天刷新的核心，且完全不依赖组件服务，放最前；函数内部已把
+    // 所有异常收住，不会再冒泡打断 onReceive / onCreate / onStart / onUpdate。
+    ReminderService.scheduleMidnightRefresh(context)
+    // 组件刷新逐个隔离：某一类的查询/广播失败不能连累另一类，更不能让
+    // AlarmReceiver.onReceive 在同步段崩溃（进程随后可能被杀，组件停在昨天）。
+    runCatching { ExpiryWidgetBase.refreshAll(context) }
+        .onFailure { Log.w("MidnightRefresh", "list widgets refresh failed", it) }
+    runCatching { ExpiryWidgetCalendar.refreshAll(context) }
+        .onFailure { Log.w("MidnightRefresh", "calendar widget refresh failed", it) }
+}
+
 /** 按当前数据与设置整包重排提醒（开机 / 授权变化 / 时区变化 / 应用升级共用）。 */
 internal suspend fun rescheduleAll(context: Context) {
+    // 跨天兜底必须先做、且不能被后面的 IO/排程异常拖累（2026-12-08 审查定案）：
+    // 原来放在函数末尾，一旦 store.load / syncScheduled 抛异常，协程直接崩，
+    // 组件日期就刷不出来——即使零点闹钟续排已由 onReceive 同步兜住。
+    refreshWidgetsNow(context)
+
     val store = ExpiryStore.get()
     store.load(context)
     val settings = SettingsStore.get()
@@ -99,12 +157,6 @@ internal suspend fun rescheduleAll(context: Context) {
         settings.notifyEnabled.value, settings.notifyTime.value, settings.useAlarmClock.value,
         settings.liveUpdateEnabled.value,
     )
-    // 桌面小组件跟着重排刷新：跨天/时间变化后头部日期、农历、今日列表都要重渲染
-    com.jimmy.expiryreminder.widget.ExpiryWidgetBase.refreshAll(context)
-    com.jimmy.expiryreminder.widget.ExpiryWidgetCalendar.refreshAll(context)
-    // 链式排程下一个零点的跨天闹钟（自然跨天时系统不会发任何广播给后台应用，
-    // 组件的日期/今天高亮全靠这条闹钟触发重排刷新；顺带把下一次也排上）
-    ReminderService.scheduleMidnightRefresh(context)
 }
 
 /** 开机重排：系统重启后闹钟全部丢失，按当前数据重新排程。 */
@@ -113,6 +165,13 @@ class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_BOOT_COMPLETED) return
         val appContext = context.applicationContext
+        // 系统重启后所有闹钟都没了：先清掉上次的 pending 标记，否则
+        // scheduleMidnightRefresh 会把它当成「已排、等投递」而跳过，链永远接不上。
+        ReminderService.clearMidnightPending(appContext)
+        // 开机后国产 ROM 常在协程跑完前冻结/杀死后台进程；零点闹钟若只在
+        // rescheduleAll 的协程末尾续排，就可能永远排不上，组件停在开机那天。
+        // 同步段先做一次完整跨天兜底（刷组件 + 续闹钟），协程里再覆盖成同一时刻。
+        refreshWidgetsNow(appContext)
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
@@ -137,6 +196,10 @@ class ReminderSyncReceiver : BroadcastReceiver() {
             AlarmManager.ACTION_SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED,
             Intent.ACTION_TIME_CHANGED,
             Intent.ACTION_TIMEZONE_CHANGED,
+            // Manifest 已声明 DATE_CHANGED、注释也写着「收到即整包重排」，但这里
+            // 漏了它：onReceive 的白名单会把 DATE_CHANGED 直接过滤掉。手动改日期
+            // 的 ROM 有的只发 DATE_CHANGED 不发 TIME_SET，漏掉就续不回零点闹钟。
+            Intent.ACTION_DATE_CHANGED,
             Intent.ACTION_MY_PACKAGE_REPLACED,
         )
     }
@@ -145,6 +208,21 @@ class ReminderSyncReceiver : BroadcastReceiver() {
         val action = intent.action ?: return
         if (action !in ACTIONS) return
         val appContext = context.applicationContext
+        // 统一不变量：所有 ACTIONS 都同步续排一次零点闹钟，不再按「是否时间变更」区分。
+        // 原因不止时间对齐：
+        //  - 手动调日期会连发多个 TIME_SET/DATE_CHANGED，续排若等协程跑到才执行，
+        //    进程被杀后闹钟会停在「上一次改时间算出的那天」（调到 8 号续排到 9 号、
+        //    调回 7 号却没重排回 8 号，真正到 8 号没有闹钟，组件停在 7 号）；
+        //  - 精确闹钟权限被撤销时系统会取消「全部」精确闹钟、应用升级后闹钟也被清掉，
+        //    这两个 action 恰恰会抹掉 MIDNIGHT 闹钟，更必须在同步阶段立刻补回。
+        // scheduleMidnightRefresh 只读系统时间 + 写 AlarmManager，无 IO，
+        // 同 requestCode + FLAG_UPDATE_CURRENT 幂等，重复排无害。
+        // 组件刷新同样提到同步阶段（见 refreshWidgetsNow 注释）：进程常驻时
+        // Application.onCreate 不重跑，协程若被杀，当天组件就停在昨天。
+        // 这些事件都会让已排闹钟失效（时间/时区跳变、精确闹钟权限变化、覆盖安装）：
+        // 先清 pending 再续排，否则 keepMidnightPending 会误判成「已排、等投递」跳过。
+        ReminderService.clearMidnightPending(appContext)
+        refreshWidgetsNow(appContext)
         val pending = goAsync()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {

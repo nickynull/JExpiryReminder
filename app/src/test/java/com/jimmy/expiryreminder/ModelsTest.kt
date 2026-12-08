@@ -100,7 +100,7 @@ class ModelsTest {
     }
 
     @Test
-    fun `循环任务完成本次后进入下一周期并重置提醒记录`() {
+    fun `周期提醒完成本次后进入下一周期并重置提醒记录`() {
         val cycle = item().copy(
             name = "吸尘器滤芯", productionDate = "2026-11-01",
             shelfLife = 30, shelfLifeUnit = ShelfLifeUnit.day,
@@ -121,7 +121,7 @@ class ModelsTest {
     }
 
     @Test
-    fun `周期1天的循环任务完成后下一周期从明天起算`() {
+    fun `周期1天的周期提醒完成后下一周期从明天起算`() {
         // 每天任务：今天到期后点「完成本次」，到期日 = 完成日 + 1 天 = 明天；
         // 因为周期计算不再减一天，无需再对 1 天周期做任何特例
         val daily = item().copy(

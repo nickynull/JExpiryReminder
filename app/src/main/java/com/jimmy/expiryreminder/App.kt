@@ -29,6 +29,17 @@ class App : Application() {
         // 旧版本的自定义小组件背景图已不再使用，顺手清理；同时按当前主题刷新小组件配色
         WidgetPrefs.clearLegacyBackground(this)
         ExpiryWidgetBase.refreshAll(this)
+        // 开 App 即同步挂上当天的跨天闹钟（只读写轻量 SharedPreferences + 写 AlarmManager，
+        // 幂等，2026-12-08 审查定案）：
+        // 这是「闹钟链意外断掉后靠打开 App 恢复」的唯一通道，绝不能放进下面
+        // appScope 协程的末尾——store.load / syncScheduled 任一抛异常协程就崩，
+        // 闹钟永远排不上，之后只能靠系统事件或重启才可能补回。
+        // 冷启动是最强的恢复信号：先清掉上次的 pending 标记再排。强制停止应用 /
+        // ROM 清闹钟后标记会残留，不清的话 keepMidnightPending 会误判成「已排、等
+        // 投递」而跳过，链再也接不上。代价是可能覆盖 Doze 延迟中的当天闹钟，但此刻
+        // MainActivity.onStart 已经刷新过组件，可以接受。
+        ReminderService.clearMidnightPending(this)
+        ReminderService.scheduleMidnightRefresh(this)
         // 语音输入已移除：旧版本把 66MB 的 Vosk 模型解压到 files/vosk-cn，
         // 升级安装不会自动删文件，这里清一次释放空间（目录不存在时是无操作）
         appScope.launch { File(filesDir, "vosk-cn").deleteRecursively() }
@@ -69,9 +80,6 @@ class App : Application() {
                 settings.notifyEnabled.value, settings.notifyTime.value,
                 settings.useAlarmClock.value, settings.liveUpdateEnabled.value,
             )
-            // 启动时挂上每天零点的跨天闹钟：日历组件头部日期/今天高亮靠它跨天刷新，
-            // 触发后链式重排会再排下一天（见 ReminderService.scheduleMidnightRefresh）
-            ReminderService.scheduleMidnightRefresh(this@App)
         }
     }
 }

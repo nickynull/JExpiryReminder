@@ -90,7 +90,7 @@ class ReminderMissedTest {
     }
 
     @Test
-    fun `定点循环任务按自己的时刻判定补发`() {
+    fun `定点周期提醒按自己的时刻判定补发`() {
         // 定点 10:00，now 15:00 → 已过；到期日 11-11 的 0 天档触发日就是今天
         val plan = ReminderService.buildReminderPlan(
             listOf(item("f", "2026-11-11", repeatEnabled = true, reminderTime = "10:00")),

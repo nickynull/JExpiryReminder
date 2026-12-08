@@ -65,6 +65,7 @@ import com.jimmy.expiryreminder.ui.PickImagesScreen
 import com.jimmy.expiryreminder.ui.SettingsScreen
 import com.jimmy.expiryreminder.ui.SpaceScreen
 import com.jimmy.expiryreminder.ui.TransferScreen
+import com.jimmy.expiryreminder.widget.ExpiryWidgetBase
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
@@ -124,6 +125,20 @@ class MainActivity : ComponentActivity() {
         // 覆盖 Activity.intent，避免后续读取到上一次的旧 extra
         setIntent(intent)
         pendingNav.value = intent
+    }
+
+    /**
+     * 「打开 App 是闹钟链断掉后唯一的恢复通道」只在 Application.onCreate 生效——
+     * 进程常驻后台时（夜间切后台、ColorOS 保活）热启动不重建 Application，
+     * onStart 才是每次回到前台真正会走的入口。这里幂等补一次：续排零点闹钟 +
+     * 刷新四类桌面组件，保证零点闹钟被 ROM 吞掉、或跨天后第一次打开时也能立刻纠正
+     * 头部日期/农历/今天高亮/剩余天数。两者幂等、重复执行无害（续排只读写轻量
+     * SharedPreferences，组件刷新只发广播）。
+     */
+    override fun onStart() {
+        super.onStart()
+        ReminderService.scheduleMidnightRefresh(applicationContext)
+        ExpiryWidgetBase.refreshAll(applicationContext)
     }
 
     /** 把启动 Intent 翻译成目标页面；普通点图标启动返回 null（停在主页）。 */
@@ -336,6 +351,8 @@ class MainActivity : ComponentActivity() {
                                     itemId = null,
                                     defaultCategory = defaultCategory,
                                     defaultSpace = defaultSpace,
+                                    // 主页正浏览「周期提醒」列表时，新增物品默认打开周期开关
+                                    defaultRepeatEnabled = homeFilter.listMode == HomeFilterState.MODE_CYCLE,
                                 ))
                             },
                             onOcr = { defaultCategory, defaultSpace ->
@@ -418,6 +435,7 @@ class MainActivity : ComponentActivity() {
                                 itemId = s.itemId,
                                 defaultCategory = s.defaultCategory,
                                 defaultSpace = s.defaultSpace,
+                                defaultRepeatEnabled = s.defaultRepeatEnabled,
                                 prefill = s.prefill,
                                 // 新增时点选「相似物品」里的某条，直接切到那一条的编辑页
                                 onEditExisting = { id -> navigate(Screen.Edit(id)) },

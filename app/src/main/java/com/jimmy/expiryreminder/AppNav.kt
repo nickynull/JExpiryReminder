@@ -8,12 +8,14 @@ internal enum class ExitKind { Enter, ByButton, ByDrag, AfterSave }
 sealed interface Screen {
     data object Home : Screen
 
-    /** [defaultCategory] / [defaultSpace] 只在新增（[itemId] 为 null）时生效，来自主页当前的筛选。 */
+    /** [defaultCategory] / [defaultSpace] / [defaultRepeatEnabled] 只在新增（[itemId] 为 null）时生效，来自主页当前的筛选。 */
     data class Edit(
         val itemId: String?,
         val defaultCategory: String? = null,
         /** 主页筛选的空间；「全部空间」「未分配」时为空，新增物品默认不归属空间。 */
         val defaultSpace: String? = null,
+        /** 主页当前处于「周期提醒」列表时为 true，新增物品默认打开周期开关。 */
+        val defaultRepeatEnabled: Boolean = false,
         /** 识别预填结果；普通新增/编辑为 null。不持久化，仅页面间传递。 */
         val prefill: com.jimmy.expiryreminder.ocr.PrefillDraft? = null,
     ) : Screen
@@ -58,6 +60,7 @@ internal val ScreenSaver = mapSaver(
                 "itemId" to (screen.itemId ?: ""),
                 "category" to (screen.defaultCategory ?: ""),
                 "space" to (screen.defaultSpace ?: ""),
+                "repeat" to screen.defaultRepeatEnabled,
             )
             is Screen.Settings -> mapOf("name" to "settings")
             is Screen.Categories -> mapOf("name" to "categories")
@@ -95,6 +98,7 @@ internal val ScreenSaver = mapSaver(
                 itemId = (map["itemId"] as? String)?.takeIf { it.isNotEmpty() },
                 defaultCategory = (map["category"] as? String)?.takeIf { it.isNotEmpty() },
                 defaultSpace = (map["space"] as? String)?.takeIf { it.isNotEmpty() },
+                defaultRepeatEnabled = map["repeat"] as? Boolean ?: false,
             )
             "pick" -> Screen.PickImages(
                 defaultCategory = (map["category"] as? String)?.takeIf { it.isNotEmpty() },

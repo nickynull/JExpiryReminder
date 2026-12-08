@@ -165,7 +165,7 @@ internal fun countOf(
 ): Int = grouped.firstOrNull { it.first == status }?.second?.size ?: 0
 
 /**
- * 列表模式切换器：一条磨砂胶囊里两等分「倒计时 / 循环任务」，各自带当前空间的条数。
+ * 列表模式切换器：一条磨砂胶囊里两等分「倒数提醒 / 周期提醒」，各自带当前空间的条数。
  * 选中段用主色淡底 + 主色粗字，未选中段透明；文字在各自半区内水平、垂直双居中，与分类行同一套 frostedPanel 风格。
  *
  * 字号口径（2026-11-25 定案，勿回退）：标题用 titleMedium（16sp）+ 选中 SemiBold，
@@ -195,8 +195,8 @@ internal fun ListModeSwitcher(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         val tabs = listOf(
-            Triple(HomeFilterState.MODE_COUNTDOWN, "倒计时", countdownCount),
-            Triple(HomeFilterState.MODE_CYCLE, "循环任务", cycleCount),
+            Triple(HomeFilterState.MODE_COUNTDOWN, "倒数提醒", countdownCount),
+            Triple(HomeFilterState.MODE_CYCLE, "周期提醒", cycleCount),
         )
         tabs.forEach { (modeKey, label, count) ->
             val active = mode == modeKey
@@ -518,7 +518,7 @@ internal fun Modifier.categorySlide(progress: () -> Float, shiftPx: Float): Modi
     }
 
 /**
- * 整页右滑 = 在倒计时/循环任务之间切换；切换分类改为底部的指示胶囊，
+ * 整页右滑 = 在倒数提醒/周期提醒之间切换；切换分类改为底部的指示胶囊，
  * 左滑不接管，交给列表行自己的左滑归档/删除。
  *
  * 为什么要在 Initial 阶段手工判定：列表行的横向手势归行内 anchoredDraggable（两个方向都会被它

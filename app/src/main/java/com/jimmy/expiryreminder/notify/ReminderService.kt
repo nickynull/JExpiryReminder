@@ -13,6 +13,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
+import android.util.Log
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
@@ -48,6 +49,8 @@ import java.lang.reflect.Modifier
  */
 object ReminderService {
 
+    private const val TAG = "ReminderService"
+
     const val CHANNEL_ID = "expiry"
     const val CHANNEL_NAME = "到期提醒"
 
@@ -68,6 +71,16 @@ object ReminderService {
 
     /** 跨天闹钟比零点晚多少触发：避开系统对时/边界竞态，晚 10 秒无感知。 */
     const val MIDNIGHT_DELAY_MS = 10_000L
+
+    /** 已排、尚未消费的跨天闹钟：预定触发时间（epoch millis），防覆盖用。 */
+    private const val KEY_MIDNIGHT_PENDING_AT = "midnight_pending_at"
+
+    /**
+     * 待消费标记最多认多久：超过它视为闹钟已被系统清掉或投递失败，允许重排。
+     * setAlarmClock 基本不受 Doze 延迟，3 小时足够覆盖 OEM 省电抖动；更短的值
+     * 能让「强制停止 / ROM 清闹钟后标记残留」在几次 30 分钟心跳内就自愈。
+     */
+    private const val MIDNIGHT_PENDING_MAX_AGE_MS = 3 * 3600_000L
 
     /** 触发后延迟多久补排：等同一时刻的其它闹钟都投递完，避免被 cancelAll 一起清掉。 */
     const val REFILL_DELAY_MS = 45_000L
@@ -151,7 +164,7 @@ object ReminderService {
             else -> "还有 $days 天到期"
         }
         val count = if (item.quantity > 1) "（${item.quantity} 件）" else ""
-        val prefix = if (item.repeatEnabled) "循环任务「${item.name}」本周期" else item.name
+        val prefix = if (item.repeatEnabled) "周期提醒「${item.name}」本周期" else item.name
         return "$prefix $when_$count"
     }
 
@@ -177,7 +190,7 @@ object ReminderService {
         itemFixedTime(item) ?: readNotifyTime(notifyTime)
 
     /**
-     * 物品实际参与排程的档位：设了定点的循环任务若没勾任何档位，默认按「当天」触发，
+     * 物品实际参与排程的档位：设了定点的周期提醒若没勾任何档位，默认按「当天」触发，
      * 否则定点时间永远不会被排程吃到。
      */
     internal fun effectiveRemindDays(item: ExpiryItem): List<Int> {
@@ -363,14 +376,37 @@ object ReminderService {
      * 「今天」高亮、今日列表全依赖「当天」计算——没有这条闹钟，组件会停在昨天，
      * 直到下一次数据变化才被顺带刷新。
      *
-     * 链式设计：触发后走 [AlarmReceiver.ACTION_MIDNIGHT] → rescheduleAll →
-     * 这里再次被调用排下一天，所以只要任意一次 rescheduleAll（开机/改时间/
-     * 时区/升级/提醒补排/打开 App）跑过，闹钟就永远续得上。
+     * 链式 + 自愈：触发后走 [AlarmReceiver.ACTION_MIDNIGHT] → rescheduleAll →
+     * 这里再排下一天；所有 rescheduleAll 入口（开机/改时间/时区/升级/补排/打开 App）
+     * 的 onReceive 同步段、以及组件 `onUpdate` 的 30 分钟系统心跳都会调到这里，
+     * 所以闹钟被 ROM 静默清掉后最多 30 分钟自动恢复。
+     *
+     * 2026-12-08 定案（勿回退）：
+     * - 用 `setAlarmClock` 而非 `setExactAndAllowWhileIdle`：前者被系统当作闹钟，
+     *   Doze 会为它退出待机，是夜间省电下最可靠的投递方式；
+     * - 排程前读 [KEY_MIDNIGHT_PENDING_AT]：队列里已有一条更早、尚未消费的闹钟
+     *   （可能正被 Doze 延迟投递）时保持不动——FLAG_UPDATE_CURRENT 会覆盖同一个
+     *   PendingIntent，把「今天还没触发」的那条推成明天，当天刷新就丢了；
+     * - 今天的触发点还没过就排今天，过了才排明天（零点边界窗口不再跳过当天）。
+     *
+     * 2026-12-08 二次审查加固：这是「尽力而为」的自愈动作，被 App.onCreate、
+     * MainActivity.onStart、四个组件的 onUpdate、以及各 Receiver 的同步段调用。
+     * 异常必须在本函数内收住——否则为了自愈新增的续排，反而可能把 Application
+     * 启动、Activity onStart 或组件 onUpdate 打断（原先只对 setAlarmClock 的
+     * SecurityException 做了兜底，SharedPreferences / getSystemService 抛异常会向上冒泡），
+     * 结果是组件当天更刷不出来、甚至应用起不来。真正逻辑在 [scheduleMidnightRefreshInner]。
      */
     fun scheduleMidnightRefresh(context: Context) {
+        runCatching { scheduleMidnightRefreshInner(context) }
+            .onFailure { Log.w(TAG, "scheduleMidnightRefresh failed", it) }
+    }
+
+    private fun scheduleMidnightRefreshInner(context: Context) {
         val am = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-        val triggerAt = LocalDate.now().plusDays(1)
-            .atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() + MIDNIGHT_DELAY_MS
+        val now = System.currentTimeMillis()
+        val triggerAt = midnightTriggerAt(now)
+        if (keepMidnightPending(readMidnightPending(context), triggerAt, now)) return
+
         val intent = Intent(context, AlarmReceiver::class.java)
             .setAction(AlarmReceiver.ACTION_MIDNIGHT)
         val pi = PendingIntent.getBroadcast(
@@ -379,13 +415,50 @@ object ReminderService {
         )
         try {
             if (canScheduleExact(context)) {
-                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+                am.setAlarmClock(AlarmClockInfo(triggerAt, launchAppPendingIntent(context)), pi)
             } else {
                 am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
             }
         } catch (_: SecurityException) {
             am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
         }
+        scheduledPrefs(context).edit().putLong(KEY_MIDNIGHT_PENDING_AT, triggerAt).apply()
+    }
+
+    /**
+     * 下一个跨天触发点（今天/明天的零点 + [MIDNIGHT_DELAY_MS]）。
+     * 今天零点+10s 还没过就用今天——否则 00:00:00~00:00:10 之间被调用时会把
+     * 当天那一条覆盖成明天，整天都不刷新。
+     */
+    internal fun midnightTriggerAt(nowMillis: Long, zone: ZoneId = ZoneId.systemDefault()): Long {
+        val today = Instant.ofEpochMilli(nowMillis).atZone(zone).toLocalDate()
+        val todayAt = today.atStartOfDay(zone).toInstant().toEpochMilli() + MIDNIGHT_DELAY_MS
+        if (nowMillis < todayAt) return todayAt
+        return today.plusDays(1).atStartOfDay(zone).toInstant().toEpochMilli() + MIDNIGHT_DELAY_MS
+    }
+
+    /**
+     * 队列里那条已排的跨天闹钟是否原样保留。
+     *
+     * pendingAt 不晚于目标、且没旧到可认定失效，说明它要么已在目标时刻排好、
+     * 要么可能正被 Doze 延迟投递；这时任何同步兜底都不能重排（FLAG_UPDATE_CURRENT
+     * 会覆盖同一个 PendingIntent，把「今天还没触发」的那条推成明天，当天刷新就丢了）。
+     * 超过 [MIDNIGHT_PENDING_MAX_AGE_MS] 仍未被消费，则视为闹钟已被系统清掉或投递
+     * 失败，允许重新排程，避免链永久卡死。
+     */
+    internal fun keepMidnightPending(pendingAt: Long, triggerAt: Long, nowMillis: Long): Boolean =
+        pendingAt > 0L &&
+            pendingAt <= triggerAt &&
+            nowMillis - pendingAt < MIDNIGHT_PENDING_MAX_AGE_MS
+
+    private fun readMidnightPending(context: Context): Long =
+        scheduledPrefs(context).getLong(KEY_MIDNIGHT_PENDING_AT, 0L)
+
+    /** 跨天闹钟已投递：清掉待消费标记，随后的续排才能排到下一天。
+     *  同样是尽力而为动作，异常不能打断 onReceive / onCreate / onStart。 */
+    internal fun clearMidnightPending(context: Context) {
+        runCatching { scheduledPrefs(context).edit().remove(KEY_MIDNIGHT_PENDING_AT).apply() }
+            .onFailure { Log.w(TAG, "clearMidnightPending failed", it) }
     }
 
     // ------------------------------------------------------------ 排程快照
@@ -555,12 +628,12 @@ object ReminderService {
     /**
      * 流体云候选项筛选（纯函数，无副作用，可单测）。
      *
-     * 倒计时物品维持原规则：到期日落在 [0, LIVE_WINDOW_DAYS] 天内即上云。
+     * 倒数提醒物品维持原规则：到期日落在 [0, LIVE_WINDOW_DAYS] 天内即上云。
      *
-     * 循环任务走独立规则：除窗口限制外，还必须命中用户设置的提醒档位
-     * ([ExpiryItem.remindDays])才上云。原因是循环任务的到期日恒为「完成日 + 周期」，
-     * 周期 ≤7 天时到期日永远落在 0..7 窗口内，若套用倒计时规则会长期常驻流体云；
-     * 要求命中提醒档位后，上云时点与闹钟提醒保持一致——没设提醒天数的循环任务完全不上云，
+     * 周期提醒走独立规则：除窗口限制外，还必须命中用户设置的提醒档位
+     * ([ExpiryItem.remindDays])才上云。原因是周期提醒的到期日恒为「完成日 + 周期」，
+     * 周期 ≤7 天时到期日永远落在 0..7 窗口内，若套用倒数提醒规则会长期常驻流体云；
+     * 要求命中提醒档位后，上云时点与闹钟提醒保持一致——没设提醒天数的周期提醒完全不上云，
      * 设了档位的只在对应天数当天上云。
      */
     internal fun liveSummaryCandidates(

@@ -9,6 +9,7 @@ import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.util.Log
 import android.widget.RemoteViews
 import com.jimmy.expiryreminder.MainActivity
 import com.jimmy.expiryreminder.R
@@ -18,6 +19,7 @@ import com.jimmy.expiryreminder.core.Dates
 import com.jimmy.expiryreminder.core.ExpiryItem
 import com.jimmy.expiryreminder.core.ExpiryStatus
 import com.jimmy.expiryreminder.core.ImageStore
+import com.jimmy.expiryreminder.notify.ReminderService
 import org.json.JSONObject
 import java.time.LocalDate
 import java.time.YearMonth
@@ -64,13 +66,13 @@ object WidgetData {
     private const val MAX_ROWS = 60
 
     /**
-     * 循环任务入选上限：防止短期循环任务长期霸占列表顶部。
+     * 周期提醒入选上限：防止短周期提醒长期霸占列表顶部。
      *
-     * 背景：循环任务的 expireAt 永远贴着当前周期，按到期日升序时必然排在
-     * 一次性倒计时任务之前，数量一多就把其他任务挤出可视区。因此倒计时
-     * 任务优先占位（最多 MAX_ROWS 条），循环任务最多补入 REPEAT_MAX_ROWS 条；
-     * 合并后再按到期日统一重排，展示顺序仍是紧迫度优先，只是循环任务的
-     * 入选条数有上限。若列表里只有循环任务，仍最多展示 MAX_ROWS 条。
+     * 背景：周期提醒的 expireAt 永远贴着当前周期，按到期日升序时必然排在
+     * 一次性倒数提醒物品之前，数量一多就把其他物品挤出可视区。因此倒数提醒
+     * 优先占位（最多 MAX_ROWS 条），周期提醒最多补入 REPEAT_MAX_ROWS 条；
+     * 合并后再按到期日统一重排，展示顺序仍是紧迫度优先，只是周期提醒的
+     * 入选条数有上限。若列表里只有周期提醒，仍最多展示 MAX_ROWS 条。
      */
     private const val REPEAT_MAX_ROWS = 12
 
@@ -150,7 +152,7 @@ object WidgetData {
         val parsed = parse(context)
         val dark = WidgetTheme.isDark(context)
         val items = parsed.items
-        // 选取：倒计时优先占位，循环任务限量补入（见 REPEAT_MAX_ROWS 注释），
+        // 选取：倒数提醒优先占位，周期提醒限量补入（见 REPEAT_MAX_ROWS 注释），
         // 合并后按到期日重排，行序仍按紧迫度展示
         val sorted = items.sortedWith(compareBy({ it.expireAt.ifBlank { "9999-12-31" } }, { it.name }))
         val countdownRows = sorted.filter { !it.repeatEnabled }.take(MAX_ROWS)
@@ -186,7 +188,7 @@ object WidgetData {
     /**
      * 日历快照：当天到期列表 + 当月每天的计数桶（含最紧急状态色与首个物品 id）。
      * 当月每一天都统计（含今天之前已过期的日期，红色圆标；仅限当月，上月不渲染）。
-     * 归档物品不参与计数。循环任务按数据里的 expireAt 参与计数。
+     * 归档物品不参与计数。周期提醒按数据里的 expireAt 参与计数。
      */
     @Synchronized
     fun loadCalendar(context: Context): CalendarSnapshot {
@@ -194,7 +196,7 @@ object WidgetData {
         val today = LocalDate.now()
 
         // 左侧列表 = 全部未归档物品（与三个列表组件同口径，可滚动查看），不再只显示今天到期。
-        // 2026-11-29 用户定稿：复用 load() 的选取/排序逻辑（倒计时优先 + 循环限量 + 到期日排序），
+        // 2026-11-29 用户定稿：复用 load() 的选取/排序逻辑（倒数提醒优先 + 周期提醒限量 + 到期日排序），
         // 行内显示真实剩余天数与状态色，避免另写一套造成口径漂移。
         val rows = load(context).rows
 
@@ -252,7 +254,16 @@ abstract class ExpiryWidgetBase : AppWidgetProvider() {
         appWidgetManager: AppWidgetManager,
         appWidgetIds: IntArray,
     ) {
-        for (id in appWidgetIds) updateOne(context, appWidgetManager, id)
+        // updatePeriodMillis（30 分钟）是独立于应用闹钟链的系统心跳：顺手续排零点
+        // 闹钟，ROM 静默清掉闹钟后最多 30 分钟自愈。scheduleMidnightRefresh 带
+        // pending 保护，不会把 Doze 延迟投递中的那条推到明天。
+        ReminderService.scheduleMidnightRefresh(context)
+        // 逐实例隔离：跨天批量刷新时，某个实例的 buildViews 若抛异常（Binder / 读盘），
+        // 不能让同批次后面的实例全部不刷。
+        for (id in appWidgetIds) {
+            runCatching { updateOne(context, appWidgetManager, id) }
+                .onFailure { Log.w("WidgetRefresh", "onUpdate id=$id failed", it) }
+        }
     }
 
     override fun onAppWidgetOptionsChanged(
@@ -271,7 +282,11 @@ abstract class ExpiryWidgetBase : AppWidgetProvider() {
             val mgr = AppWidgetManager.getInstance(context)
             val ids = intent.getIntArrayExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS)
                 ?: mgr.getAppWidgetIds(ComponentName(context, this::class.java))
-            for (id in ids) updateOne(context, mgr, id)
+            // 同上：一个实例失败不影响同批次的其它实例。
+            for (id in ids) {
+                runCatching { updateOne(context, mgr, id) }
+                    .onFailure { Log.w("WidgetRefresh", "refresh id=$id failed", it) }
+            }
         } else if (intent.action == ACTION_TOGGLE_DATE_MODE) {
             // 天/日切换钮：翻转全局显示模式（倒计时↔日期，与日历组件共用同一开关），
             // 再让四类组件一起刷新（含日历：它 onReceive 也认基类 ACTION_REFRESH）。
@@ -299,7 +314,7 @@ abstract class ExpiryWidgetBase : AppWidgetProvider() {
         val dark = WidgetTheme.isDark(context)
         val palette = WidgetTheme.palette(dark)
 
-        // 头部单一总数：N 提醒（倒计时 + 循环合并计数），标签用主色对齐 ColorOS 待办。
+        // 头部单一总数：N 提醒（倒数提醒 + 周期提醒合并计数），标签用主色对齐 ColorOS 待办。
         // 四个布局（含紧凑卡）都有统计视图，直接赋值
         views.setTextViewText(R.id.widget_count_total, snapshot.itemCount.toString())
         views.setTextColor(R.id.widget_count_total, palette.title)
@@ -439,20 +454,25 @@ abstract class ExpiryWidgetBase : AppWidgetProvider() {
 
         /** App 数据变化时调用：让全部尺寸的列表组件与日历组件一起刷新。 */
         fun refreshAll(context: Context) {
-            val mgr = AppWidgetManager.getInstance(context)
+            // 跨天零点会连续调用多次：按组件类逐个隔离，某一类的 getAppWidgetIds /
+            // sendBroadcast 抛异常不能连累其它三类，也不能让调用方（App.onCreate、
+            // MainActivity.onStart、Receiver 同步段）崩溃——否则当天组件全停在昨天。
+            val mgr = runCatching { AppWidgetManager.getInstance(context) }.getOrNull() ?: return
             for (clazz in listOf(
                 ExpiryWidgetSmall::class.java,
                 ExpiryWidgetMedium::class.java,
                 ExpiryWidgetLarge::class.java,
                 ExpiryWidgetCalendar::class.java,
             )) {
-                val ids = mgr.getAppWidgetIds(ComponentName(context, clazz))
-                if (ids.isEmpty()) continue
-                context.sendBroadcast(
-                    Intent(context, clazz)
-                        .setAction(ACTION_REFRESH)
-                        .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids),
-                )
+                runCatching {
+                    val ids = mgr.getAppWidgetIds(ComponentName(context, clazz))
+                    if (ids.isEmpty()) return@runCatching
+                    context.sendBroadcast(
+                        Intent(context, clazz)
+                            .setAction(ACTION_REFRESH)
+                            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_IDS, ids),
+                    )
+                }.onFailure { Log.w("WidgetRefresh", "refresh ${clazz.simpleName} failed", it) }
             }
         }
     }

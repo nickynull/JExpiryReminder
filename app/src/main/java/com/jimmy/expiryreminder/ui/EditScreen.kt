@@ -164,6 +164,8 @@ fun EditScreen(
     defaultCategory: String? = null,
     /** 主页当前筛选的空间；新增时用它作默认归属，「全部空间」「未分配」为 null。 */
     defaultSpace: String? = null,
+    /** 新增时默认打开周期开关：主页正浏览「周期提醒」列表时为 true；编辑已有物品时忽略。 */
+    defaultRepeatEnabled: Boolean,
     /** 识别预填结果；纯手动新增时为 null。 */
     prefill: PrefillDraft? = null,
     /** 新增时名称撞到已有物品，用户在相似列表里点选后跳去编辑那一条。 */
@@ -211,9 +213,9 @@ fun EditScreen(
         mutableStateOf(existing?.shelfLifeUnit ?: prefill?.shelfLifeUnit ?: ShelfLifeUnit.month)
     }
     var expireAt by remember { mutableStateOf(existing?.expireAt ?: prefill?.expireAt ?: "") }
-    // 循环任务的到期日始终由「上次完成日 + 周期」推导，不允许停留在手动指定的旧日期
-    var repeatEnabled by remember { mutableStateOf(existing?.repeatEnabled ?: false) }
-    // 定点提醒：循环任务的专属提醒时刻（"HH:mm"，空 = 未设置，走全局推送时刻）
+    // 周期提醒的到期日始终由「上次完成日 + 周期」推导，不允许停留在手动指定的旧日期
+    var repeatEnabled by remember { mutableStateOf(existing?.repeatEnabled ?: defaultRepeatEnabled) }
+    // 定点提醒：周期提醒的专属提醒时刻（"HH:mm"，空 = 未设置，走全局推送时刻）
     var reminderTime by remember { mutableStateOf(existing?.reminderTime ?: "") }
     var showFixedTimeDialog by remember { mutableStateOf(false) }
     var fixedWheelHour by remember {
@@ -316,7 +318,7 @@ fun EditScreen(
         }
     }
 
-    // 自动推算到期日（循环任务按「起始日 + 周期」推进，不减一天）
+    // 自动推算到期日（周期提醒按「起始日 + 周期」推进，不减一天）
     LaunchedEffect(productionDate, shelfLifeText, unit, manualExpire, repeatEnabled) {
         if (!manualExpire) {
             val amount = shelfLifeText.toIntOrNull() ?: 0
@@ -525,7 +527,7 @@ fun EditScreen(
                 scope.launch { scrollState.animateScrollTo(0) }
                 return
             }
-            // 循环任务的到期日只认「上次完成日 + 周期」（不减一天），忽略任何可能残留的手动日期
+            // 周期提醒的到期日只认「上次完成日 + 周期」（不减一天），忽略任何可能残留的手动日期
             expireAt = ExpiryCalc.computeCycleExpireAt(productionDate, amount, unit)
         }
         if (expireAt.isEmpty()) {
@@ -850,7 +852,7 @@ fun EditScreen(
                             )
                         }
 
-                        // -------------------------------------- 循环任务开关
+                        // -------------------------------------- 周期提醒开关
                         // 充电 / 清理 / 添置这类物品到期只是「该做一次了」，完成后从完成日重新计时。
                         fun toggleRepeat(next: Boolean) {
                             repeatEnabled = next
@@ -888,7 +890,7 @@ fun EditScreen(
                             ) {
                                 Column(Modifier.weight(1f)) {
                                     Text(
-                                        "循环任务",
+                                        "周期提醒",
                                         style = MaterialTheme.typography.bodyMedium,
                                         fontWeight = FontWeight.SemiBold,
                                     )
@@ -1118,7 +1120,7 @@ fun EditScreen(
                             compactLabel = true,
                         )
 
-                        // -------------------------------------- 定点提醒（循环任务专属）
+                        // -------------------------------------- 定点提醒（周期提醒专属）
                         if (repeatEnabled) {
                             FieldLabel("定点提醒", optional = true)
                             Surface(
@@ -1539,7 +1541,7 @@ fun EditScreen(
                             modifier = Modifier.padding(horizontal = 4.dp),
                         )
                         Text(
-                            "该循环任务的每个提醒日将在这一时刻提醒",
+                            "该周期提醒的每个提醒日将在这一时刻提醒",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),

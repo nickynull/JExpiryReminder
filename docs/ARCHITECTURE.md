@@ -72,7 +72,7 @@
 ## 4. 业务口径
 
 - **空间**：空串 `spaceId` = 「未分配」唯一默认态；未分配不显示空间信息；脏 `spaceId` 在查询侧归一、只在编辑保存时自然归一。
-- **循环周期**：到期日 = 上次完成日 + 周期，**不减一天**（`computeCycleExpireAt`）；普通倒计时含首尾仍 −1，两套口径不合并；EditScreen 三处按 `repeatEnabled` 分流。
+- **循环周期**：到期日 = 上次完成日 + 周期，**不减一天**（`computeCycleExpireAt`）；普通倒数提醒物品含首尾仍 −1，两套口径不合并；EditScreen 三处按 `repeatEnabled` 分流。
 - **提醒**：Manifest 用 `USE_EXACT_ALARM`（上架才改回）；精确可用且 `useAlarmClock` 走 `setAlarmClock`；触发后延迟 3 分钟 `scheduleRefill` 整包重排；前台兜底只补发「当天推送时刻已过」，`notifiedKeys`（`日期:itemId:天数`）去重。
 - **流体云默认关**：`liveUpdateEnabled=false`，settings 7→8 迁移强制关；常驻通知 `LIVE_SUMMARY_ID=9100`。
 - **跨设备**：targetSdk 36 本地网络由 `INTERNET` 隐式授予，勿声明 `ACCESS_LOCAL_NETWORK` / `NEARBY_WIFI_DEVICES`；发现层失败必须暴露给 UI；IPv4 优先。
@@ -105,7 +105,7 @@
 - 切分类：`LazyColumn` 包 `key(filter.category)`，行 `animateItem(fadeOutSpec=null)`。
 - 统计卡顺序 = `StatCard` 枚举声明序；**不加 60 天内卡**（回滚过两次）。
 - 滑切触感 `rememberSegmentTick()`：API 34+ 系统 SegmentTick，以下 Vibrator 12ms 振幅 70。
-- 手势：整页右滑切倒计时/循环；切分类只在搜索胶囊横滑（40dp 一格可绕回）。
+- 手势：整页右滑切倒数提醒/周期提醒；切分类只在搜索胶囊横滑（40dp 一格可绕回）。
 - 「完成本次」恒右列最后一项；右列已包 `LocalMinimumInteractiveComponentSize provides 0.dp`（M3 Surface 强制 48dp 触摸盒虚增高度）**勿删**；天数 Text `lineHeight=16.sp` + `Trim.Both`，两处 Spacer 4dp。
 - 顶部归档入口：设置钮左侧 46dp 磨砂圆钮 + `ArchiveGlyph`。
 

@@ -217,7 +217,7 @@ class HomeFilterState(
     var category by mutableStateOf(category)
     /** 当前空间：列表、统计卡、分类计数都按它过滤；默认「全部空间」，含未分配。 */
     var space by mutableStateOf(space)
-    /** 当前列表：倒计时（普通物品）/ 循环任务，按 repeatEnabled 区分；默认倒计时。 */
+    /** 当前列表：倒数提醒（普通物品）/ 周期提醒，按 repeatEnabled 区分；默认倒数提醒。 */
     var listMode by mutableStateOf(listMode)
 
     companion object {
@@ -233,7 +233,7 @@ class HomeFilterState(
                     keyword = it.getOrElse(0) { "" },
                     category = it.getOrElse(1) { ALL },
                     space = it.getOrElse(2) { Spaces.ALL },
-                    // 旧存档没有第 4 项，回落到倒计时，保证升级后不空白
+                    // 旧存档没有第 4 项，回落到倒数提醒，保证升级后不空白
                     listMode = it.getOrElse(3) { MODE_COUNTDOWN },
                 )
             },
@@ -349,7 +349,7 @@ fun HomeScreen(
             kw.isEmpty() || item.name.lowercase().contains(kw) || item.note.lowercase().contains(kw)
         }
     }
-    // 列表模式分流：倒计时 = 非循环物品，循环任务 = repeatEnabled。
+    // 列表模式分流：倒数提醒 = 非循环物品，周期提醒 = repeatEnabled。
     // 列表、统计卡、分类计数、全选都以 modeMatched 为同一口径——切到哪个列表就只看哪一类。
     val isCycleMode = filter.listMode == HomeFilterState.MODE_CYCLE
     val modeMatched = remember(keywordMatched, isCycleMode) {
@@ -393,7 +393,7 @@ fun HomeScreen(
 
     // 可左右切换的分类环 =「全部分类」+ 当前列表下至少有一条记录的分类。
     // 空分类不进环，滑动不会切出一片空白；这里刻意不跟搜索词联动，避免搜索时环忽长忽短，
-    // 但跟随列表模式——切到循环任务后，环里只保留循环任务实际用到的分类。
+    // 但跟随列表模式——切到周期提醒后，环里只保留周期提醒实际用到的分类。
     val switchableIds = remember(modeMatched) {
         val counts = modeMatched.groupingBy { it.category }.eachCount()
         buildList {
@@ -448,7 +448,7 @@ fun HomeScreen(
         filter.category = id
     }
 
-    // 列表模式切换：倒计时 → 循环任务从右滑进，反之从左滑进。
+    // 列表模式切换：倒数提醒 → 周期提醒从右滑进，反之从左滑进。
     // 切过去后当前分类如果在新列表里没有记录，回落到「全部分类」，避免切出一片空白；
     // 同时退出多选，防止把另一类物品带进批量操作。
     val switchListMode: (String) -> Unit = { mode ->
@@ -643,7 +643,7 @@ fun HomeScreen(
                 Modifier
                     .fillMaxSize()
                     .categorySlide({ slide.value }, slideShiftPx)
-                    // 整页右滑 = 在倒计时/循环任务之间切换（切换分类挪到底部指示胶囊上）；
+                    // 整页右滑 = 在倒数提醒/周期提醒之间切换（切换分类挪到底部指示胶囊上）；
                     // 左滑不接管，列表行照旧左滑归档/删除
                     .swipeRightToToggleListMode {
                         if (!ui.selectMode) {
@@ -695,13 +695,13 @@ fun HomeScreen(
                                     Spacer(Modifier.height(12.dp))
                                     Text(
                                         if (!state.loaded) "加载中…"
-                                        else if (isCycleMode) "暂无循环任务" else "暂无倒计时物品",
+                                        else if (isCycleMode) "暂无周期提醒" else "暂无倒数提醒",
                                         style = MaterialTheme.typography.titleMedium,
                                     )
                                     if (state.loaded) {
                                         Spacer(Modifier.height(4.dp))
                                         Text(
-                                            if (isCycleMode) "点底部 + 添加，并在编辑页打开「循环任务」"
+                                            if (isCycleMode) "点底部 + 添加，并在编辑页打开「周期提醒」"
                                             else "点底部 + 添加第一件物品",
                                             style = MaterialTheme.typography.bodySmall,
                                             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1104,7 +1104,7 @@ fun HomeScreen(
                     }
                 }
 
-                // ------------------------------------------ 列表模式切换：倒计时 / 循环任务
+                // ------------------------------------------ 列表模式切换：倒数提醒 / 周期提醒
                 ListModeSwitcher(
                     mode = filter.listMode,
                     countdownCount = countdownCount,
@@ -1765,7 +1765,7 @@ internal fun ItemRow(
                                         ShelfLifeUnit.month -> "月"
                                         ShelfLifeUnit.year -> "年"
                                     }
-                                    // 周期「每N天/月」本身已表明是循环任务，「循环」二字不再重复（2026-11-30）
+                                    // 周期「每N天/月」本身已表明是周期提醒，「循环」二字不再重复（2026-11-30）
                                     add("每${item.shelfLife}${cycleUnit}")
                                 }
                                 if (item.expireAt.isNotEmpty()) add(item.expireAt)
@@ -1814,9 +1814,9 @@ internal fun ItemRow(
                             }
                         }
                     } else if (item.expireAt.isNotEmpty() || item.images.isNotEmpty()) {
-                        // 右列（自上而下）：剩余天数 → 「张数 + 缩略图」同一行 → 循环任务「完成本次」
+                        // 右列（自上而下）：剩余天数 → 「张数 + 缩略图」同一行 → 周期提醒「完成本次」
                         // 「完成本次」固定放在右下列的最后一项：无论有无缩略图都在右下方，
-                        // 不改变右列原有自然高度与垂直居中，普通倒计时物品布局不受影响（2026-11-30 定案）
+                        // 不改变右列原有自然高度与垂直居中，普通倒数提醒物品布局不受影响（2026-11-30 定案）
                         // M3 可点击 Surface 会强制 48dp 最小触摸盒（内容在其中居中，上下各多出
                         // ~15dp 不可见空白），导致右列间距虚胖。这里局部取消该强制，让布局尺寸
                         // 回归内容本身，间距完全由下方 Spacer 控制（触摸面积缩小为可视面积，可接受）
