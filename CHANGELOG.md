@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.8.2](https://github.com/nickynull/JExpiryReminder/compare/v2.8.1...v2.8.2) (2026-12-10)
+
+
+### Bug Fixes
+
+* **widget:** 加固跨天刷新闹钟链，统一周期提醒命名并补齐新增默认值 ([dfc6465](https://github.com/nickynull/JExpiryReminder/commit/dfc6465569925513a5c158460e127906a919c58d))
+
 ## [2.8.1](https://github.com/nickynull/JExpiryReminder/compare/v2.8.0...v2.8.1) (2026-12-06)
 
 
