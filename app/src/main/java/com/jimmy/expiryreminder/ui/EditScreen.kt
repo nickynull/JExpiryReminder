@@ -7,6 +7,7 @@ import android.app.Activity
 import android.graphics.DashPathEffect
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
@@ -383,23 +384,29 @@ fun EditScreen(
         noteTakePicture.launch(uri)
     }
 
-    val pickImage = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri: Uri? ->
-        if (uri != null && images.size < MAX_IMAGES) {
-            scope.launch(Dispatchers.IO) {
+    // 从相册多选：Photo Picker 最多可选 MAX_IMAGES 张，回调里按剩余名额逐张压缩落盘
+    val pickImage = rememberLauncherForActivityResult(
+        ActivityResultContracts.PickMultipleVisualMedia(MAX_IMAGES),
+    ) { picked: List<Uri> ->
+        val room = MAX_IMAGES - images.size
+        if (picked.isEmpty() || room <= 0) return@rememberLauncherForActivityResult
+        scope.launch(Dispatchers.IO) {
+            var added = 0
+            for (uri in picked.take(room)) {
                 try {
                     val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                     if (bytes != null) {
                         val path = ImageStore.saveCompressedImage(context, bytes, "img_${uid()}")
                         if (path != null) {
                             images = images + ExpiryImage(id = "img_${uid()}", path = path, addedAt = Dates.nowIsoTimestamp())
-                        } else {
-                            showError("无法读取所选图片")
+                            added++
                         }
                     }
                 } catch (_: Exception) {
-                    showError("读取图片失败")
+                    // 单张失败跳过，其余照常加入
                 }
             }
+            if (added == 0) withContext(Dispatchers.Main) { showError("读取图片失败") }
         }
     }
 
@@ -1308,7 +1315,12 @@ fun EditScreen(
                                 )
                                 DropdownMenuItem(
                                     text = { Text("从相册选择") },
-                                    onClick = { imageSourceMenu = false; pickImage.launch("image/*") },
+                                    onClick = {
+                                        imageSourceMenu = false
+                                        pickImage.launch(
+                                            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                                        )
+                                    },
                                 )
                             }
                             // 缩略图（点击查看大图，右上角小圆点是删除）
