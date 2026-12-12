@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.9.0](https://github.com/nickynull/JExpiryReminder/compare/v2.8.2...v2.9.0) (2026-12-12)
+
+
+### Features
+
+* **edit:** 从相册选择图片改回多选模式 ([032e3e5](https://github.com/nickynull/JExpiryReminder/commit/032e3e563e338ddc32c77cbe1d241d7b4e35db63))
+
 ## [2.8.2](https://github.com/nickynull/JExpiryReminder/compare/v2.8.1...v2.8.2) (2026-12-10)
 
 
