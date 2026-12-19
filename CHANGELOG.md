@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.10.0](https://github.com/nickynull/JExpiryReminder/compare/v2.9.0...v2.10.0) (2026-12-19)
+
+
+### Features
+
+* **widget:** 桌面组件字体独立倍率调节，修复图片查看器缩放锚点 ([2724f5b](https://github.com/nickynull/JExpiryReminder/commit/2724f5b0409d2e0c275afcb61a5962daafdbb517))
+
 ## [2.9.0](https://github.com/nickynull/JExpiryReminder/compare/v2.8.2...v2.9.0) (2026-12-12)
 
 
