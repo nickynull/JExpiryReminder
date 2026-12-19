@@ -310,6 +310,8 @@ abstract class ExpiryWidgetBase : AppWidgetProvider() {
     internal fun buildViews(context: Context, mgr: AppWidgetManager, id: Int): RemoteViews {
         val compact = isCompact(mgr.getAppWidgetOptions(id))
         val views = RemoteViews(context.packageName, if (compact) compactLayoutRes else layoutRes)
+        // 头部字号按设置里的桌面组件倍率缩放（compact 布局无「天/日」钮，内部已分流跳过）
+        WidgetFont.applyListHeader(views, compact)
         val snapshot = WidgetData.load(context)
         val dark = WidgetTheme.isDark(context)
         val palette = WidgetTheme.palette(dark)

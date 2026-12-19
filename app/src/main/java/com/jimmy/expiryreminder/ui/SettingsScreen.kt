@@ -110,6 +110,7 @@ fun SettingsScreen(onBack: () -> Unit, onTransfer: () -> Unit) {
     val liveUpdateEnabled by settings.liveUpdateEnabled.collectAsStateWithLifecycle()
     val hideNotificationDetail by settings.hideNotificationDetail.collectAsStateWithLifecycle()
     val fontScale by settings.fontScale.collectAsStateWithLifecycle()
+    val widgetFontScale by settings.widgetFontScale.collectAsStateWithLifecycle()
     val toast = rememberAppToast()
     val scope = rememberCoroutineScope()
     val focusManager = LocalFocusManager.current
@@ -127,6 +128,11 @@ fun SettingsScreen(onBack: () -> Unit, onTransfer: () -> Unit) {
     // remember(fontScale) 让外部变更（重置、导入设置后重组）把滑杆拉回当前存档值
     var fontScaleSlider by remember(fontScale) {
         mutableFloatStateOf(fontScale)
+    }
+    // 桌面组件字号滑杆：同样只在松手时落盘并刷新组件；拖动中只动本地值保证跟手。
+    // remember(widgetFontScale) 让重置/外部变更后滑杆拉回存档值。
+    var widgetFontScaleSlider by remember(widgetFontScale) {
+        mutableFloatStateOf(widgetFontScale)
     }
     // 「?」图标打开的说明弹窗；与动作类弹窗分开，避免整行点击误触
     var activeHelp by remember { mutableStateOf<SettingHelp?>(null) }
@@ -437,6 +443,51 @@ fun SettingsScreen(onBack: () -> Unit, onTransfer: () -> Unit) {
                     TextButton(onClick = {
                         fontScaleSlider = SettingsStore.FONT_SCALE_DEFAULT
                         settings.update(context, fontScale = SettingsStore.FONT_SCALE_DEFAULT)
+                    }) { Text("重置") }
+                },
+            )
+
+            ListItem(
+                headlineContent = {
+                    HelpTitle(
+                        SettingsHelp.WidgetFontScale,
+                        onShow = { activeHelp = SettingsHelp.WidgetFontScale },
+                    )
+                },
+                supportingContent = {
+                    Column {
+                        Text("当前 ${Math.round(widgetFontScaleSlider * 100)}%，松手后应用到桌面组件")
+                        Slider(
+                            value = widgetFontScaleSlider,
+                            onValueChange = { widgetFontScaleSlider = it },
+                            valueRange =
+                                SettingsStore.WIDGET_FONT_SCALE_MIN..SettingsStore.WIDGET_FONT_SCALE_MAX,
+                            onValueChangeFinished = {
+                                // 松手才落盘：刷新两类组件，让头部与日历格的静态字号一起更新
+                                settings.update(context, widgetFontScale = widgetFontScaleSlider)
+                                ExpiryWidgetBase.refreshAll(context)
+                                ExpiryWidgetCalendar.refreshAll(context)
+                            },
+                        )
+                        // 实时预览：用本地滑杆值临时覆盖 fontScale（所见即所得）。
+                        // 这里只是近似演示缩放观感——真实组件按 dp 字号渲染，不随系统字体缩放。
+                        val previewDensity = LocalDensity.current
+                        CompositionLocalProvider(
+                            LocalDensity provides Density(
+                                density = previewDensity.density,
+                                fontScale = widgetFontScaleSlider,
+                            ),
+                        ) {
+                            Text("预览：牛奶 剩 5 天")
+                        }
+                    }
+                },
+                trailingContent = {
+                    TextButton(onClick = {
+                        widgetFontScaleSlider = SettingsStore.WIDGET_FONT_SCALE_DEFAULT
+                        settings.update(context, widgetFontScale = SettingsStore.WIDGET_FONT_SCALE_DEFAULT)
+                        ExpiryWidgetBase.refreshAll(context)
+                        ExpiryWidgetCalendar.refreshAll(context)
                     }) { Text("重置") }
                 },
             )

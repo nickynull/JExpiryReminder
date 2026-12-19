@@ -85,6 +85,14 @@ class SettingsStore private constructor() {
     private val _fontScale = MutableStateFlow(FONT_SCALE_DEFAULT)
     val fontScale: StateFlow<Float> get() = _fontScale
 
+    /**
+     * 桌面小组件字体倍率：与 [fontScale] 相互独立——应用内文字由 LocalDensity 缩放，
+     * 而 RemoteViews 用不了 LocalDensity，只能逐个 TextView 写 dp 字号（见 WidgetFont）。
+     * 不跟随系统字体缩放；调节后需要主动刷新组件才生效。
+     */
+    private val _widgetFontScale = MutableStateFlow(WIDGET_FONT_SCALE_DEFAULT)
+    val widgetFontScale: StateFlow<Float> get() = _widgetFontScale
+
     fun load(context: Context) {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             val raw = prefs.getString(KEY_SETTINGS, null) ?: return
@@ -119,6 +127,11 @@ class SettingsStore private constructor() {
             _fontScale.value = map.optDouble("fontScale", FONT_SCALE_DEFAULT.toDouble())
                 .toFloat()
                 .coerceIn(FONT_SCALE_MIN, FONT_SCALE_MAX)
+            // 桌面组件倍率：旧存档没有这个键时 optDouble 落回 1.0（默认观感），不写回；
+            // 越界值同样钳到范围内，防止手改设置文件把小组件文字撑破布局
+            _widgetFontScale.value = clampWidgetFontScale(
+                map.optDouble("widgetFontScale", WIDGET_FONT_SCALE_DEFAULT.toDouble()).toFloat()
+            )
             // 旧版本没有统计卡配置：保持默认，不写回
             val cards = map.optJSONArray("statCards")
             if (cards != null) {
@@ -143,6 +156,7 @@ class SettingsStore private constructor() {
         liveUpdateEnabled: Boolean? = null,
         hideNotificationDetail: Boolean? = null,
         fontScale: Float? = null,
+        widgetFontScale: Float? = null,
     ) {
         if (themeMode != null) _themeMode.value = themeMode
         if (notifyEnabled != null) _notifyEnabled.value = notifyEnabled
@@ -154,12 +168,15 @@ class SettingsStore private constructor() {
         if (fontScale != null) {
             _fontScale.value = fontScale.coerceIn(FONT_SCALE_MIN, FONT_SCALE_MAX)
         }
+        if (widgetFontScale != null) {
+            _widgetFontScale.value = clampWidgetFontScale(widgetFontScale)
+        }
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .edit()
             .putString(
                 KEY_SETTINGS,
                 JSONObject()
-                    .put("version", 9)
+                    .put("version", 10)
                     .put("theme", _themeMode.value.name)
                     .put("notifyEnabled", _notifyEnabled.value)
                     .put("notifyTime", _notifyTime.value)
@@ -168,6 +185,7 @@ class SettingsStore private constructor() {
                     .put("liveUpdateEnabled", _liveUpdateEnabled.value)
                     .put("hideNotificationDetail", _hideNotificationDetail.value)
                     .put("fontScale", _fontScale.value.toDouble())
+                    .put("widgetFontScale", _widgetFontScale.value.toDouble())
                     .toString(),
             )
             .apply()
@@ -186,6 +204,22 @@ class SettingsStore private constructor() {
 
         /** 字体倍率上限：再大会在 48dp 切换器 / 56dp 管理行等固定高度容器里溢出。 */
         const val FONT_SCALE_MAX = 1.3f
+
+        /** 桌面小组件字体倍率默认值：与现有布局里写死的 dp 字号 1:1。 */
+        const val WIDGET_FONT_SCALE_DEFAULT = 1.0f
+
+        /** 桌面组件倍率下限：再小日历角标（5dp）与农历（10dp）会看不清。 */
+        const val WIDGET_FONT_SCALE_MIN = 0.8f
+
+        /**
+         * 桌面组件倍率上限：组件行高固定（26dp 行 / 24dp 圆钮），
+         * 1.5 时 16dp 数字 → 24dp 刚好不溢出按钮，留一点余量取 1.5。
+         */
+        const val WIDGET_FONT_SCALE_MAX = 1.5f
+
+        /** 读取与写入共用的钳制，便于单测越界值。 */
+        internal fun clampWidgetFontScale(value: Float): Float =
+            value.coerceIn(WIDGET_FONT_SCALE_MIN, WIDGET_FONT_SCALE_MAX)
 
         @Volatile
         private var instance: SettingsStore? = null

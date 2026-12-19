@@ -38,7 +38,9 @@
             android:layout_height="wrap_content"
             android:minHeight="24dp">
 
+            <!-- 加 id 供 WidgetFont 在放大按钮时同步放大右侧预留宽度，避免文字与按钮重叠 -->
             <LinearLayout
+                android:id="@+id/widget_cal_title_reserve"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_gravity="start|center_vertical"
@@ -170,13 +172,14 @@
                     android:layout_height="wrap_content"
                     android:orientation="horizontal">
 
-                    <TextView style="@style/WidgetCalWeekHead" android:layout_weight="1" android:text="日" android:textColor="#E24B4A" />
-                    <TextView style="@style/WidgetCalWeekHead" android:layout_weight="1" android:text="一" />
-                    <TextView style="@style/WidgetCalWeekHead" android:layout_weight="1" android:text="二" />
-                    <TextView style="@style/WidgetCalWeekHead" android:layout_weight="1" android:text="三" />
-                    <TextView style="@style/WidgetCalWeekHead" android:layout_weight="1" android:text="四" />
-                    <TextView style="@style/WidgetCalWeekHead" android:layout_weight="1" android:text="五" />
-                    <TextView style="@style/WidgetCalWeekHead" android:layout_weight="1" android:text="六" android:textColor="#E24B4A" />
+                    <!-- 加 id 是为了让 WidgetFont 能按倍率缩放字号（勿删：无 id 无法在 RemoteViews 里设 textSize） -->
+                    <TextView style="@style/WidgetCalWeekHead" android:id="@+id/widget_cal_head_0" android:layout_weight="1" android:text="日" android:textColor="#E24B4A" />
+                    <TextView style="@style/WidgetCalWeekHead" android:id="@+id/widget_cal_head_1" android:layout_weight="1" android:text="一" />
+                    <TextView style="@style/WidgetCalWeekHead" android:id="@+id/widget_cal_head_2" android:layout_weight="1" android:text="二" />
+                    <TextView style="@style/WidgetCalWeekHead" android:id="@+id/widget_cal_head_3" android:layout_weight="1" android:text="三" />
+                    <TextView style="@style/WidgetCalWeekHead" android:id="@+id/widget_cal_head_4" android:layout_weight="1" android:text="四" />
+                    <TextView style="@style/WidgetCalWeekHead" android:id="@+id/widget_cal_head_5" android:layout_weight="1" android:text="五" />
+                    <TextView style="@style/WidgetCalWeekHead" android:id="@+id/widget_cal_head_6" android:layout_weight="1" android:text="六" android:textColor="#E24B4A" />
                 </LinearLayout>
 
         <LinearLayout

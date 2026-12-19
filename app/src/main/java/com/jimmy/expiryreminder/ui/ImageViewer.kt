@@ -504,12 +504,33 @@ private fun ViewerPage(
                     .pointerInput(bmp) {
                         detectTapGestures(
                             onTap = { onTap() },
-                            onDoubleTap = {
+                            onDoubleTap = { tap ->
                                 if (scale > 1f) {
                                     scale = 1f
                                     offset = Offset.Zero
                                 } else {
-                                    scale = 2.5f
+                                    // 以双击点所在的画面内容为锚放大：缩放是绕盒子中心做的，
+                                    // 必须把 offset 反向补偿，让该内容点缩放后仍停在手指位置。
+                                    // tap 是图层局部坐标（已扣掉 translation、未缩放），
+                                    // 中心取 fit 矩形的一半（progress=1 时盒子 == fit）。
+                                    val vp = viewportState.value
+                                    val vw = vp.width.coerceAtLeast(1f)
+                                    val vh = vp.height.coerceAtLeast(1f)
+                                    val fit = fitSize(bmp.width.toFloat(), bmp.height.toFloat(), vw, vh)
+                                    val cx = fit.width / 2f
+                                    val cy = fit.height / 2f
+                                    val target = 2.5f
+                                    // screen = translation + c + (p - c) * scale，令 p=tap 的屏幕位置不变：
+                                    // offset = (tap - c) * (1 - target)
+                                    val raw = Offset(
+                                        (tap.x - cx) * (1f - target),
+                                        (tap.y - cy) * (1f - target),
+                                    )
+                                    scale = target
+                                    offset = clampOffset(
+                                        raw, target, vw, vh,
+                                        bmp.width.toFloat(), bmp.height.toFloat(),
+                                    )
                                 }
                             },
                         )
@@ -557,18 +578,33 @@ private fun ViewerPage(
                                     val currDist = distance(a.position, b.position)
                                     val zoom = if (prevDist > 0f) currDist / prevDist else 1f
                                     val panDelta = ((a.positionChange() + b.positionChange())) / 2f
-                                    scale = (scale * zoom).coerceIn(1f, 5f)
+                                    val mid = (a.position + b.position) / 2f
+                                    val oldScale = scale
+                                    val newScale = (oldScale * zoom).coerceIn(1f, 5f)
+                                    // 缩放绕盒子中心做，双指中点偏离中心时那块画面会跑偏。
+                                    // 令中点下的画面内容缩放前后停在同一屏幕位置，解出：
+                                    //   offset += (s0 - s1) * (mid - pivot)
+                                    // 与双击放大是同一套公式（双击时 panDelta=0、s0=1）。
+                                    // panDelta 是缩放后局部坐标里的位移，乘回旧 scale 才是屏幕像素、
+                                    // 才能 1:1 跟手（否则只走 1/scale 的距离）。
+                                    val fit = fitSize(bmp.width.toFloat(), bmp.height.toFloat(), vw, vh)
+                                    val anchor = Offset(
+                                        (oldScale - newScale) * (mid.x - fit.width / 2f),
+                                        (oldScale - newScale) * (mid.y - fit.height / 2f),
+                                    )
                                     offset = clampOffset(
-                                        offset + panDelta, scale,
+                                        offset + panDelta * oldScale + anchor, newScale,
                                         vw, vh,
                                         bmp.width.toFloat(), bmp.height.toFloat(),
                                     )
+                                    scale = newScale
                                     if (scale <= 1f) offset = Offset.Zero
                                     event.changes.forEach { if (it.positionChanged()) it.consume() }
                                 } else if (wasPinch || scale > 1f) {
                                     val change = pressed[0]
+                                    // 同上：放大后单指拖动必须乘回 scale 才能 1:1 跟手。
                                     offset = clampOffset(
-                                        offset + change.positionChange(), scale,
+                                        offset + change.positionChange() * scale, scale,
                                         vw, vh,
                                         bmp.width.toFloat(), bmp.height.toFloat(),
                                     )

@@ -8,7 +8,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import android.util.TypedValue
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 import com.jimmy.expiryreminder.MainActivity
@@ -108,6 +107,8 @@ class ExpiryWidgetCalendar : AppWidgetProvider() {
         val dark = WidgetTheme.isDark(context)
         val palette = WidgetTheme.palette(dark)
         val info = LunarHelper.dayInfo(LocalDate.now())
+        // 头部/节日/空态/星期表头字号按设置的桌面组件倍率缩放
+        WidgetFont.applyCalendarHeader(views)
 
         // 头部：日期 + 农历单行，与右侧圆钮垂直居中（节日行已移至日历第 7 行）
         views.setTextViewText(R.id.widget_cal_date, info.dateText)
@@ -197,6 +198,8 @@ class ExpiryWidgetCalendar : AppWidgetProvider() {
             val cellRoot = rootIds[i]
             val dayView = dayIds[i]
             val badgeView = badgeIds[i]
+            // 日历格日期数字 / 角标数字按倍率缩放（基准 9dp / 5dp）
+            WidgetFont.applyCalendarCell(views, dayView, badgeView)
             val dayNum = i - leading + 1
             if (dayNum < 1 || dayNum > month.lengthOfMonth()) {
                 views.setTextViewText(dayView, "")
@@ -387,7 +390,9 @@ class CalendarWidgetService : RemoteViewsService() {
             // 切模式/切主题后同理（2026-11-30 教训：签名不含主题时切深浅色静态格不刷）。
             // days 是 HashMap：按 key 排序后再拼签名，避免迭代顺序抖动造成无谓的整卡
             // 直推（也避免不同实例因顺序不同而对同一份数据得出不同签名）。
-            val sig = LocalDate.now().toString() + "|" + showDate.toString() + "|" + dark + "|" +
+            // 倍率进签名：设置里改字号后，列表重绑时直推整卡刷新头部/日历格静态字号
+            val sig = LocalDate.now().toString() + "|" + showDate.toString() + "|" + dark +
+                "|" + WidgetFont.signature() + "|" +
                 snapshot.days.entries.sortedBy { it.key }
                     .joinToString(",") { "${it.key}:${it.value.count}:${it.value.status}" }
             if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID && sig != lastDaysSig) {
@@ -408,15 +413,14 @@ class CalendarWidgetService : RemoteViewsService() {
             val palette = WidgetTheme.palette(WidgetTheme.isDark(context))
             rv.setTextViewText(R.id.widget_item_name, item.name)
             rv.setTextColor(R.id.widget_item_name, palette.name)
-            // 右侧文字两种模式统一 10dp（2026-11-30 用户定案），保证最长
-            // 「12月31日」完整显示，放不下时物品名先被 ellipsize 截断；
-            // 倒计时文本「已过期N天」更长，10dp 下同样完整（其余组件仍是 12dp 不受影响）
+            // 右侧文字两种模式基准 10dp（保证「12月31日」「已过期N天」完整显示，
+            // 放不下时物品名先被 ellipsize 截断）；行内字号统一按设置里的桌面组件倍率缩放
             rv.setTextViewText(
                 R.id.widget_item_days,
                 if (showDate) item.dateText else item.daysText,
             )
-            rv.setTextViewTextSize(R.id.widget_item_days, TypedValue.COMPLEX_UNIT_DIP, 10f)
             rv.setTextColor(R.id.widget_item_days, item.statusColor)
+            WidgetFont.applyListItem(rv, compact = false)
             rv.setInt(R.id.widget_item_bar, "setColorFilter", item.barColor)
             rv.setInt(R.id.widget_item_root, "setBackgroundResource", item.rowBg)
             rv.setOnClickFillInIntent(

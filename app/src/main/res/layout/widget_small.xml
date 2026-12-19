@@ -32,7 +32,9 @@
             android:layout_height="wrap_content"
             android:paddingBottom="8dp">
 
+            <!-- 加 id 供 WidgetFont 在放大按钮时同步放大右侧预留宽度，避免文字与按钮重叠 -->
             <LinearLayout
+                android:id="@+id/widget_title_reserve"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_gravity="start|center_vertical"

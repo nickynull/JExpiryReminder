@@ -3,7 +3,6 @@ package com.jimmy.expiryreminder.widget
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
-import android.util.TypedValue
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 import com.jimmy.expiryreminder.MainActivity
@@ -60,7 +59,9 @@ class ExpiryWidgetService : RemoteViewsService() {
             // 为了跨天后（零点闹钟触发重排）即使数据未变也会直推一次，倒计时行
             // 的「N 天」在 ColorOS 上才能翻到新一天。
             val dark = WidgetTheme.isDark(context)
-            val sig = LocalDate.now().toString() + "|" + showDate.toString() + "|" + dark
+            // 倍率进签名：设置里改字号后，列表重绑时据此直推整卡，刷新头部静态字号
+            val sig = LocalDate.now().toString() + "|" + showDate.toString() + "|" + dark +
+                "|" + WidgetFont.signature()
             if (id != AppWidgetManager.INVALID_APPWIDGET_ID && sig != lastSig) {
                 lastSig = sig
                 ExpiryWidgetBase.pushViews(context, id)
@@ -87,11 +88,10 @@ class ExpiryWidgetService : RemoteViewsService() {
                     R.id.widget_item_days,
                     if (showDate) item.dateText else item.daysText,
                 )
-                // 两种模式统一 10dp（与日历组件一致）：「12月31日」「已过期N天」完整显示，
-                // 放不下时物品名先被 ellipsize 截断。紧凑行没有天数视图，不赋值。
-                rv.setTextViewTextSize(R.id.widget_item_days, TypedValue.COMPLEX_UNIT_DIP, 10f)
                 rv.setTextColor(R.id.widget_item_days, item.statusColor)
             }
+            // 行内字号按设置的桌面组件倍率缩放（基准 13dp 名 / 10dp 天数，紧凑行只缩放名字）
+            WidgetFont.applyListItem(rv, compact)
             // 左侧色条用分类色（与软件内列表一致）；整行底色按到期状态取浅色版本
             rv.setInt(R.id.widget_item_bar, "setColorFilter", item.barColor)
             rv.setInt(R.id.widget_item_root, "setBackgroundResource", item.rowBg)
