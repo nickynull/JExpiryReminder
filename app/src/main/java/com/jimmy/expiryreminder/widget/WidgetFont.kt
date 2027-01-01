@@ -49,8 +49,19 @@ object WidgetFont {
     private const val BASE_CAL_HEAD = 9f
     private const val BASE_CAL_DAY = 9f
     private const val BASE_CAL_BADGE = 5f
-    private const val BASE_CAL_BADGE_H = 8f         // 角标方块高度（widget_calendar.xml）
-    private const val BASE_CAL_BADGE_TOP = 11f      // 角标方块距格顶的固定偏移（widget_calendar.xml）
+    // 角标自适应几何（2027-01-01 终案）：高度通过 setViewLayoutHeight 写确定 dp，
+    // = min(两格高卡片格高 − marginTop, 上限)，上限 10~12dp 硬控，
+    // 两格高 6 行月自动收窄避免被格底裁切，拉高卡片后高度不变不胀高。
+    // 【勿回退 match_parent + setMaxHeight】TextView.setMaxHeight 在 LayoutParams
+    // 强制精确高度（FrameLayout 的 match_parent = EXACTLY）时官方明确不生效，
+    // 真机拉高卡片后角标撑满整格（实测 98px ≈ 33dp）。
+    private const val BASE_CAL_DAY_TOP = 1f         // 日期数字距格顶（widget_calendar.xml）
+    // 真机 ColorOS 两格高卡片 ≈173dp（含头部/内边距/星期表头后日历体 ≈120dp），
+    // 按此最紧凑基准算行高，保证两格高时角标完整不裁；拉高卡片时高度不变 = 硬上限。
+    private const val BASE_CAL_BODY_H = 120f        // 两格高卡片日历体可用高度（(weeksUsed+1) 等高行）
+    private const val BASE_CAL_BADGE_MAX_H = 10f    // 方块最大高度基准
+    private const val MAX_CAL_BADGE_MAX_H = 12f     // 方块最大高度硬上限（避免拉高卡片后过高）
+    private const val MIN_CAL_BADGE_H = 2f          // 方块最小高度（高倍率 6 行月也不裁切）
     private const val BASE_LIST_DIVIDER = 6f        // 列表行间隔 dividerHeight（全部列表布局均 6dp）
 
     // 布局尺寸基准（按钮 / 间距，只放大不缩小）
@@ -160,23 +171,31 @@ object WidgetFont {
     }
 
     /**
-     * 角标方块距格顶的偏移：基准 11dp，随「日期数字的字号增量」同步下移，
-     * 否则放大字体后数字变大、方块仍在 11dp，会盖住数字下半截。
-     *
-     * 数字顶 margin 1dp + 数字字号（BASE_CAL_DAY × 真实倍率），再留一点间隙。
-     * 这里用布局倍率（只放大不缩小）：100% 时 = 1 + 9×1 + 1 = 11dp，与 XML 完全一致；
-     * 放大时随数字同步下移；缩小时保持 11dp 不缩小（数字变小，间隙只会更大，不会重叠）。
+     * 角标方块距格顶的偏移（marginTop）：日期上边距 1dp + 日期字号（9dp×真实倍率），
+     * 字体自身 descent 即形成紧凑留白（2027-01-01 真机反馈间隙偏大后由 13dp 收至 10dp，
+     * 100% 10dp、150% 14.5dp，放大时随字号同步下移不压数字）。
      */
-    internal fun badgeTopFor(fontScale: Float): Float {
-        // 基准偏移 + 日期数字的字号增量（放大多少，方块就往下让多少）
-        return BASE_CAL_BADGE_TOP + BASE_CAL_DAY * (layoutScaleFor(fontScale) - 1f)
-    }
+    internal fun badgeTopFor(fontScale: Float): Float =
+        BASE_CAL_DAY_TOP + BASE_CAL_DAY * fontScale
+
+    /** 角标方块最大高度（dp）：基准 10dp × 布局倍率（只放大不缩小），硬上限 12dp。 */
+    internal fun badgeMaxHeightFor(fontScale: Float): Float =
+        minOf(layoutDpFor(fontScale, BASE_CAL_BADGE_MAX_H), MAX_CAL_BADGE_MAX_H)
 
     /**
-     * 角标方块高度：基准 8dp，按布局倍率「只放大不缩小」。
-     * 放大字体时方块随之变高、更醒目；缩小时保持 8dp。抽纯函数便于单测。
+     * 角标实际高度（dp）：按当月实际周行数与字体倍率自适应，并受 [badgeMaxHeightFor] 封顶。
+     * 基准取真机两格高卡片最紧凑格高（4/5/6 行月分别 24/20/17.1dp）：
+     * 6 行月 100% 时可用 7.1dp、150% 时 2.6dp，自动收窄避免被格底裁切；
+     * 4/5 行月与卡片拉高时锁在 10~12dp，不会随格高胀成大色块。
      */
-    internal fun badgeHeightFor(fontScale: Float): Float = layoutDpFor(fontScale, BASE_CAL_BADGE_H)
+    internal fun badgeHeightFor(fontScale: Float, weeksUsed: Int): Float {
+        val rowH = BASE_CAL_BODY_H / (weeksUsed + 1)
+        val avail = rowH - badgeTopFor(fontScale)
+        return maxOf(MIN_CAL_BADGE_H, minOf(badgeMaxHeightFor(fontScale), avail))
+    }
+
+    /** 角标数字字号：5dp × 真实倍率（1.5 倍上限 7.5dp）。 */
+    internal fun badgeTextSizeFor(fontScale: Float): Float = BASE_CAL_BADGE * fontScale
 
     /** 布局基准 × 指定倍率对应的布局倍率（只放大）。供纯函数复用，便于单测。 */
     internal fun layoutDpFor(fontScale: Float, base: Float): Float = base * layoutScaleFor(fontScale)
@@ -194,19 +213,20 @@ object WidgetFont {
     internal fun dividerExtraDp(fontScale: Float): Float =
         BASE_LIST_DIVIDER * (layoutScaleFor(fontScale) - 1f)
 
-    /** 日历格：日期数字 + 角标数字（按格 id 表逐个调用）。 */
-    fun applyCalendarCell(views: RemoteViews, dayId: Int, badgeId: Int) {
+    /** 日历格：日期数字 + 角标数字（按格 id 表逐个调用）。角标高度按行数/倍率自适应并硬封顶。 */
+    fun applyCalendarCell(views: RemoteViews, dayId: Int, badgeId: Int, weeksUsed: Int) {
         set(views, dayId, BASE_CAL_DAY)
-        set(views, badgeId, BASE_CAL_BADGE)
-        // 方块随数字字号同步下移，避免放大字体后盖住数字。
+        views.setTextViewTextSize(
+            badgeId, TypedValue.COMPLEX_UNIT_DIP, badgeTextSizeFor(scale()),
+        )
+        // 方块随数字字号同步下移并留可见间隙（避免贴死/盖住数字）。
         views.setViewLayoutMargin(
             badgeId, RemoteViews.MARGIN_TOP, badgeTopFor(scale()), TypedValue.COMPLEX_UNIT_DIP,
         )
-        // 方块高度按布局倍率放大（缩小时保持 8dp），满足「放大时小方格也要适当放大」。
-        // 行高固定（6 行 weight 均分），放得过大仍可能压到下一行，故用「只放大不缩小」
-        // 的布局倍率而非真实倍率：1.5 倍时 8dp→12dp，增量温和。
+        // 直接写 LayoutParams 高度（10~12dp 上限，6 行月/高倍率时收窄）：
+        // 不能用 match_parent + setMaxHeight（EXACTLY 测量下 maxHeight 被 TextView 忽略）。
         views.setViewLayoutHeight(
-            badgeId, badgeHeightFor(scale()), TypedValue.COMPLEX_UNIT_DIP,
+            badgeId, badgeHeightFor(scale(), weeksUsed), TypedValue.COMPLEX_UNIT_DIP,
         )
     }
 

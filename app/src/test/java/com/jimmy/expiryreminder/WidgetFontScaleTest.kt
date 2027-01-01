@@ -44,19 +44,56 @@ class WidgetFontScaleTest {
     }
 
     @Test
-    fun `角标偏移随数字字号增量下移且缩小时不下移`() {
-        // 100% 精确还原 XML 的 11dp，放大时随 9dp 数字同步下移，缩小时不下移（避免压数字但也不缩小）
-        assertEquals(11f, WidgetFont.badgeTopFor(1f), 0.0001f)
-        assertEquals(15.5f, WidgetFont.badgeTopFor(1.5f), 0.0001f)
-        assertEquals(11f, WidgetFont.badgeTopFor(0.8f), 0.0001f)
+    fun `角标顶部偏移随日期字号同步下移且间隙紧凑`() {
+        // 1dp 上边距 + 9dp×倍率日期字号：100% 10dp、150% 14.5dp，字体 descent 自带留白
+        assertEquals(10f, WidgetFont.badgeTopFor(1f), 0.0001f)
+        assertEquals(11.8f, WidgetFont.badgeTopFor(1.2f), 0.0001f)
+        assertEquals(14.5f, WidgetFont.badgeTopFor(1.5f), 0.0001f)
+        assertEquals(8.2f, WidgetFont.badgeTopFor(0.8f), 0.0001f)
     }
 
     @Test
-    fun `角标方块高度放大时增大缩小时保持基准`() {
-        // 基准 8dp：100% 原样，放大按布局倍率增大（1.5→12dp），缩小时不下探到 8dp 以下
-        assertEquals(8f, WidgetFont.badgeHeightFor(1f), 0.0001f)
-        assertEquals(12f, WidgetFont.badgeHeightFor(1.5f), 0.0001f)
-        assertEquals(8f, WidgetFont.badgeHeightFor(0.8f), 0.0001f)
+    fun `角标最大高度随布局倍率放大并封顶 12dp`() {
+        // 基准 10dp，只放大不缩小，硬上限 12dp（避免拉高卡片后过高）
+        assertEquals(10f, WidgetFont.badgeMaxHeightFor(1f), 0.0001f)
+        assertEquals(12f, WidgetFont.badgeMaxHeightFor(1.2f), 0.0001f)
+        assertEquals(12f, WidgetFont.badgeMaxHeightFor(1.5f), 0.0001f)
+        assertEquals(10f, WidgetFont.badgeMaxHeightFor(0.8f), 0.0001f)
+    }
+
+    @Test
+    fun `角标高度按行数与倍率自适应且受最大高度硬封顶`() {
+        // 基准取真机两格高卡片最紧凑日历体 120dp：4/5 行月锁 10dp，6 行月按剩余格高收窄不裁切
+        assertEquals(10f, WidgetFont.badgeHeightFor(1f, 4), 0.0001f)
+        assertEquals(10f, WidgetFont.badgeHeightFor(1f, 5), 0.0001f)
+        assertEquals(120f / 7 - 10f, WidgetFont.badgeHeightFor(1f, 6), 0.0001f)
+        for (weeks in 4..6) {
+            org.junit.Assert.assertTrue(
+                "weeks=$weeks", WidgetFont.badgeHeightFor(1.5f, weeks) <= 12f + 1e-4f,
+            )
+        }
+        // 放大/缩小时均随剩余格高收窄（6 行月 1.2 倍 5.34dp、1.5 倍 2.64dp、0.8 倍 8.94dp）
+        assertEquals(120f / 7 - 11.8f, WidgetFont.badgeHeightFor(1.2f, 6), 0.0001f)
+        assertEquals(120f / 7 - 14.5f, WidgetFont.badgeHeightFor(1.5f, 6), 0.0001f)
+        assertEquals(120f / 7 - 8.2f, WidgetFont.badgeHeightFor(0.8f, 6), 0.0001f)
+        // 不变量：top + height 不超过两格高卡片的当月行高（角标完整不被 FrameLayout 裁切）
+        for (scale in floatArrayOf(0.8f, 1f, 1.2f, 1.5f)) {
+            for (weeks in 4..6) {
+                val rowH = 120f / (weeks + 1)
+                org.junit.Assert.assertTrue(
+                    "scale=$scale weeks=$weeks",
+                    WidgetFont.badgeTopFor(scale) + WidgetFont.badgeHeightFor(scale, weeks) <= rowH + 1e-4f,
+                )
+            }
+        }
+    }
+
+    @Test
+    fun `角标数字字号按真实倍率缩放`() {
+        assertEquals(5f, WidgetFont.badgeTextSizeFor(1f), 0.0001f)
+        assertEquals(6f, WidgetFont.badgeTextSizeFor(1.2f), 0.0001f)
+        assertEquals(7.5f, WidgetFont.badgeTextSizeFor(1.5f), 0.0001f)
+        assertEquals(4f, WidgetFont.badgeTextSizeFor(0.8f), 0.0001f)
     }
 
     @Test

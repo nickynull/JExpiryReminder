@@ -10,7 +10,6 @@ import com.jimmy.expiryreminder.core.SettingsStore
 import com.jimmy.expiryreminder.core.load
 import com.jimmy.expiryreminder.core.markNotified
 import com.jimmy.expiryreminder.widget.ExpiryWidgetBase
-import com.jimmy.expiryreminder.widget.ExpiryWidgetCalendar
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -118,10 +117,12 @@ class AlarmReceiver : BroadcastReceiver() {
  * 2026-12-08 二次审查：三个动作的顺序与异常边界同样关键——续排排最前、
  * 且每个动作单独隔离。续排不依赖 AppWidgetManager，若排在两次刷新广播之后，
  * 任一 Binder 异常都会让 onReceive 同步段崩溃、goAsync 协程不启动、零点闹钟链
- * 直接断掉（明天不再自动刷新）；组件刷新也按「列表类 / 日历类」分别兜住，
+ * 直接断掉（明天不再自动刷新）；组件刷新按类/按实例分别兜住，
  * 一类失败不影响另一类。刷新与续排本身仍都是幂等、轻量操作。
  *
- * 日历单独再发一次自己的 ACTION_REFRESH 是历史设计（两个刷新广播并存），保持不动。
+ * 2027-01-01 加固：改为 refreshAllNow（广播 + 直接 notify 重绑 + 400ms 补发），
+ * 静态视图刷新不再只押注后台广播；日历已包含在 refreshAll 的广播与 notifyAll 中，
+ * 不再另发 CALENDAR_WIDGET_REFRESH，避免毫秒级双轮广播被 ColorOS 合并丢弃。
  *
  * 2026-12-08 P1 加固：续排已改用 `setAlarmClock`（抗 Doze），并在 ReminderService
  * 内做 pending 保护——队列里已有一条更早、尚未消费的跨天闹钟时直接返回，任何同步
@@ -134,10 +135,11 @@ internal fun refreshWidgetsNow(context: Context) {
     ReminderService.scheduleMidnightRefresh(context)
     // 组件刷新逐个隔离：某一类的查询/广播失败不能连累另一类，更不能让
     // AlarmReceiver.onReceive 在同步段崩溃（进程随后可能被杀，组件停在昨天）。
-    runCatching { ExpiryWidgetBase.refreshAll(context) }
-        .onFailure { Log.w("MidnightRefresh", "list widgets refresh failed", it) }
-    runCatching { ExpiryWidgetCalendar.refreshAll(context) }
-        .onFailure { Log.w("MidnightRefresh", "calendar widget refresh failed", it) }
+    // refreshAllNow：广播 + 直接重绑（+400ms 补发），不依赖后台广播里的
+    // updateAppWidget 刷静态视图；否则跨天时头部日期/农历/「今天是x」可能停在昨天。
+    // 其广播列表已含日历类（onReceive 认 WIDGET_REFRESH），不再另发日历广播避免双轮合并。
+    runCatching { ExpiryWidgetBase.refreshAllNow(context) }
+        .onFailure { Log.w("MidnightRefresh", "widgets refresh failed", it) }
 }
 
 /** 按当前数据与设置整包重排提醒（开机 / 授权变化 / 时区变化 / 应用升级共用）。 */

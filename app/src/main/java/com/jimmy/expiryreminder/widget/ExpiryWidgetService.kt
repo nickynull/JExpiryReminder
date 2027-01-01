@@ -62,9 +62,12 @@ class ExpiryWidgetService : RemoteViewsService() {
             // 倍率进签名：设置里改字号后，列表重绑时据此直推整卡，刷新头部静态字号
             val sig = LocalDate.now().toString() + "|" + showDate.toString() + "|" + dark +
                 "|" + WidgetFont.signature()
-            if (id != AppWidgetManager.INVALID_APPWIDGET_ID && sig != lastSig) {
-                lastSig = sig
+            // 先推成功再记签名：否则 Binder 瞬断/桌面忙碌时签名已更新，
+            // 后续重绑会跳过，静态头部字号/按钮永远停在旧值。
+            if (id != AppWidgetManager.INVALID_APPWIDGET_ID && sig != lastSig &&
                 ExpiryWidgetBase.pushViews(context, id)
+            ) {
+                lastSig = sig
             }
         }
 

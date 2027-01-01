@@ -28,7 +28,7 @@ class App : Application() {
         SettingsStore.get().load(this)
         // 旧版本的自定义小组件背景图已不再使用，顺手清理；同时按当前主题刷新小组件配色
         WidgetPrefs.clearLegacyBackground(this)
-        ExpiryWidgetBase.refreshAll(this)
+        ExpiryWidgetBase.refreshAllNow(this)
         // 开 App 即同步挂上当天的跨天闹钟（只读写轻量 SharedPreferences + 写 AlarmManager，
         // 幂等，2026-12-08 审查定案）：
         // 这是「闹钟链意外断掉后靠打开 App 恢复」的唯一通道，绝不能放进下面
@@ -50,8 +50,7 @@ class App : Application() {
         registerReceiver(
             object : android.content.BroadcastReceiver() {
                 override fun onReceive(ctx: Context?, intent: Intent?) {
-                    com.jimmy.expiryreminder.widget.ExpiryWidgetBase.refreshAll(this@App)
-                    com.jimmy.expiryreminder.widget.ExpiryWidgetCalendar.refreshAll(this@App)
+                    com.jimmy.expiryreminder.widget.ExpiryWidgetBase.refreshAllNow(this@App)
                 }
             },
             android.content.IntentFilter(android.content.Intent.ACTION_CONFIGURATION_CHANGED),

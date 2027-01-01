@@ -88,7 +88,6 @@ import com.jimmy.expiryreminder.core.SettingsStore
 import com.jimmy.expiryreminder.core.StatCard
 import com.jimmy.expiryreminder.core.clearItems
 import com.jimmy.expiryreminder.widget.ExpiryWidgetBase
-import com.jimmy.expiryreminder.widget.ExpiryWidgetCalendar
 import com.jimmy.expiryreminder.notify.ReminderService
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -392,10 +391,9 @@ fun SettingsScreen(onBack: () -> Unit, onTransfer: () -> Unit) {
                                 selected = themeMode == mode,
                                 onClick = {
                                     settings.update(context, themeMode = mode)
-                                    // 两类组件都要刷：日历卡片不归 ExpiryWidgetBase 管，
+                                    // refreshAllNow 已含日历类（广播 + 直推重绑），
                                     // 漏了会出现「切深色后日历卡还是白底」（2026-11-30）
-                                    ExpiryWidgetBase.refreshAll(context)
-                                    ExpiryWidgetCalendar.refreshAll(context)
+                                    ExpiryWidgetBase.refreshAllNow(context)
                                 },
                                 role = Role.RadioButton,
                             )
@@ -463,10 +461,9 @@ fun SettingsScreen(onBack: () -> Unit, onTransfer: () -> Unit) {
                             valueRange =
                                 SettingsStore.WIDGET_FONT_SCALE_MIN..SettingsStore.WIDGET_FONT_SCALE_MAX,
                             onValueChangeFinished = {
-                                // 松手才落盘：刷新两类组件，让头部与日历格的静态字号一起更新
+                                // 松手即落盘 + 立即直推整卡与列表重绑：头部、日历格与列表行字号同步更新
                                 settings.update(context, widgetFontScale = widgetFontScaleSlider)
-                                ExpiryWidgetBase.refreshAll(context)
-                                ExpiryWidgetCalendar.refreshAll(context)
+                                ExpiryWidgetBase.refreshAllNow(context)
                             },
                         )
                         // 实时预览：用本地滑杆值临时覆盖 fontScale（所见即所得）。
@@ -486,8 +483,8 @@ fun SettingsScreen(onBack: () -> Unit, onTransfer: () -> Unit) {
                     TextButton(onClick = {
                         widgetFontScaleSlider = SettingsStore.WIDGET_FONT_SCALE_DEFAULT
                         settings.update(context, widgetFontScale = SettingsStore.WIDGET_FONT_SCALE_DEFAULT)
-                        ExpiryWidgetBase.refreshAll(context)
-                        ExpiryWidgetCalendar.refreshAll(context)
+                        // 重置同样立即直推整卡，不等桌面异步重绑
+                        ExpiryWidgetBase.refreshAllNow(context)
                     }) { Text("重置") }
                 },
             )
@@ -509,8 +506,7 @@ fun SettingsScreen(onBack: () -> Unit, onTransfer: () -> Unit) {
                 supportingContent = { Text("主题或数据未及时更新时，可手动刷新一次") },
                 trailingContent = {
                     TextButton(onClick = {
-                        ExpiryWidgetBase.refreshAll(context)
-                        ExpiryWidgetCalendar.refreshAll(context)
+                        ExpiryWidgetBase.refreshAllNow(context)
                         toast.show("桌面小组件已刷新")
                     }) { Text("刷新") }
                 },

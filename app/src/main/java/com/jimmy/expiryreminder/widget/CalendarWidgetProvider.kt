@@ -25,9 +25,10 @@ import java.time.YearMonth
  *   多余周行整体 GONE，剩余行等分高度，避免 5 行月份底部出现整行空白）+ 第 7 个等高行「今天是节日/
  *   星期x」（与日期行同行高均分，节日主色高亮、非节日灰色回落，恒显；
  *   节日数据来自 LunarHelper）。
- *   日期数字 9dp 顶对齐，正下方固定偏移 11dp 处挂满格宽数字圆角方块（白字 5dp，
- *   显当天到期数，≥5 显 5+；2026-11-30 定案：圆 → 圆角 2dp 方块，宽度充满整格
- *   不拥挤），间距不随行高变化。
+ *   日期数字 9dp 顶对齐，正下方紧凑挂满格宽数字圆角方块（白字 5dp，
+ *   显当天到期数，≥5 显 5+；2026-11-30 定案：圆 → 圆角 2dp 方块，宽度充满整格；
+ *   2027-01-01 终案：高度由 WidgetFont 按当月行数/倍率写确定 dp（上限 10~12dp，
+ *   卡片拉高后不再胀高），marginTop = 1dp + 日期字号×倍率（100% 10dp，间隙紧凑））。
  *   （2026-11-29 压紧版定案；底行改等高行：固定高度底行会挤压 6 行格子
  *   导致圆标被压扁，2026-11-29 晚定案）
  *
@@ -95,8 +96,11 @@ class ExpiryWidgetCalendar : AppWidgetProvider() {
 
     @Suppress("DEPRECATION")
     private fun updateOne(context: Context, mgr: AppWidgetManager, id: Int) {
-        mgr.updateAppWidget(id, buildViews(context, id))
-        mgr.notifyAppWidgetViewDataChanged(id, R.id.widget_cal_list)
+        // 两步独立兜底：静态直推抛异常时仍要触发列表重绑，让 Factory 走 pushViews 重试
+        runCatching { mgr.updateAppWidget(id, buildViews(context, id)) }
+            .onFailure { android.util.Log.w("CalWidget", "updateAppWidget id=$id failed", it) }
+        runCatching { mgr.notifyAppWidgetViewDataChanged(id, R.id.widget_cal_list) }
+            .onFailure { android.util.Log.w("CalWidget", "notify id=$id failed", it) }
         android.util.Log.d("CalWidget", "updateOne id=$id")
     }
 
@@ -198,8 +202,8 @@ class ExpiryWidgetCalendar : AppWidgetProvider() {
             val cellRoot = rootIds[i]
             val dayView = dayIds[i]
             val badgeView = badgeIds[i]
-            // 日历格日期数字 / 角标数字按倍率缩放（基准 9dp / 5dp）
-            WidgetFont.applyCalendarCell(views, dayView, badgeView)
+            // 日历格日期数字 / 角标数字按倍率缩放（基准 9dp / 5dp）；角标高度按行数/倍率自适应并硬封顶
+            WidgetFont.applyCalendarCell(views, dayView, badgeView, weeksUsed)
             val dayNum = i - leading + 1
             if (dayNum < 1 || dayNum > month.lengthOfMonth()) {
                 views.setTextViewText(dayView, "")
@@ -220,7 +224,7 @@ class ExpiryWidgetCalendar : AppWidgetProvider() {
             )
             val day = snapshot.days[date.toString()]
             if (day != null && day.count > 0) {
-                // 数字圆角方块：位置在布局里固定（数字下方 11dp），这里只补数量与颜色
+                // 数字圆角方块：位置/高度上限由 WidgetFont 设好，这里只补数量与颜色
                 views.setViewVisibility(badgeView, android.view.View.VISIBLE)
                 views.setTextViewText(badgeView, if (day.count >= 5) "5+" else day.count.toString())
                 views.setInt(badgeView, "setBackgroundResource", badgeRes(day.status, dark))
@@ -348,10 +352,13 @@ class ExpiryWidgetCalendar : AppWidgetProvider() {
          * （走 updateAppWidget）」——而列表重绑是实测可用的路径，所以圆标改由
          * Factory 在重绑数据时顺手直接推一遍，与列表永远同源刷新。
          */
-        internal fun pushViews(context: Context, id: Int) {
+        /** 返回是否直推成功：Factory 仅在成功后记录签名，失败时下次重绑会重试（防偶发停在旧日期/旧字号）。 */
+        internal fun pushViews(context: Context, id: Int): Boolean = runCatching {
             AppWidgetManager.getInstance(context)
                 .updateAppWidget(id, ExpiryWidgetCalendar().buildViews(context, id))
-        }
+            true
+        }.onFailure { android.util.Log.w("CalWidget", "pushViews id=$id failed", it) }
+            .getOrDefault(false)
     }
 }
 
@@ -395,9 +402,12 @@ class CalendarWidgetService : RemoteViewsService() {
                 "|" + WidgetFont.signature() + "|" +
                 snapshot.days.entries.sortedBy { it.key }
                     .joinToString(",") { "${it.key}:${it.value.count}:${it.value.status}" }
-            if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID && sig != lastDaysSig) {
-                lastDaysSig = sig
+            // 先推成功再记签名：否则 Binder 瞬断/桌面忙碌时签名已更新，后续重绑会跳过，
+            // 静态视图（头部日期、今天高亮、「今天是x」、日历格字号）永久停在旧内容。
+            if (appWidgetId != AppWidgetManager.INVALID_APPWIDGET_ID && sig != lastDaysSig &&
                 ExpiryWidgetCalendar.pushViews(context, appWidgetId)
+            ) {
+                lastDaysSig = sig
             }
         }
 

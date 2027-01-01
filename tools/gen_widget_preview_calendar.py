@@ -20,8 +20,9 @@
 - 日历: 星期表头 9dp（周日起始，日/六 #E24B4A 其余 #8A94A6），下余高度按
   可见 weight 行均分（5 周月 = 5 日期行 + 1「今天是x」行 = 6 行）
 - 格: 日期 9dp 顶对齐 +1dp；「今天」整格 #1AE6A23C 6dp 圆角（10% alpha 折算）；
-  角标 = 满格宽左右各留 4dp 外边距（2026-11-30 用户定案方案 B）、8dp 高
-  2dp 圆角方块（顶 +11dp，白字 5dp 居中），
+  角标 = 满格宽左右各留 4dp 外边距（2026-11-30 用户定案方案 B）、2dp 圆角方块，
+  顶偏移 = 1dp + 日期字号×倍率（100% 为 10dp），高度 = min(两格高卡格高 − 顶偏移, 10dp)
+  （2027-01-01 终案，真卡由 WidgetFont 写确定 dp 高度实现，上限 10~12dp），白字 5dp 居中；
   状态色 widget_badge_*：expired #F56C6C / soon #E6A23C
 - 文字定位: Android includeFontPadding=false 时 TextView 高 = ascent+descent，
   用 PIL font.getmetrics() 同源计算，baseline = top + ascent
@@ -186,11 +187,12 @@ def main():
                 rounded(draw, (cx, row_top, cx + cell_w, row_top + row_h_grid), 6, TODAY_BG)
             num_color = ACCENT if d == 29 else TITLE
             text_top(draw, cx + cell_w / 2, row_top + 1, str(d), 9, num_color, bold=(d == 29))
-            if d in badges:  # 满格宽角标：左右各留 4dp，顶 +11dp，高 8dp，圆角 2dp，白字 5dp 居中
+            if d in badges:  # 满格宽角标：左右各留 4dp，顶 +10dp，高 min(剩余格高, 10dp)，白字 5dp 居中
                 color, label = badges[d]
-                b_top = row_top + 11
-                rounded(draw, (cx + 4, b_top, cx + cell_w - 4, b_top + 8), 2, color)
-                text_mid(draw, cx + cell_w / 2, b_top + 4, label, 5, WHITE)
+                b_top = row_top + 10
+                b_h = min(row_h_grid - 10, 10)
+                rounded(draw, (cx + 4, b_top, cx + cell_w - 4, b_top + b_h), 2, color)
+                text_mid(draw, cx + cell_w / 2, b_top + b_h / 2, label, 5, WHITE)
         row_top += row_h_grid
 
     # 第 7 行（等高 weight 行）：今天是节日/星期x，gravity=center 全居中

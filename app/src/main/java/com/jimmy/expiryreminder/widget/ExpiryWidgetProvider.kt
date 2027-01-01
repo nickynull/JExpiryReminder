@@ -9,6 +9,8 @@ import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import android.widget.RemoteViews
 import com.jimmy.expiryreminder.MainActivity
@@ -297,8 +299,11 @@ abstract class ExpiryWidgetBase : AppWidgetProvider() {
 
     @Suppress("DEPRECATION")
     private fun updateOne(context: Context, mgr: AppWidgetManager, id: Int) {
-        mgr.updateAppWidget(id, buildViews(context, mgr, id))
-        mgr.notifyAppWidgetViewDataChanged(id, R.id.widget_list)
+        // 两步独立兜底：静态直推抛异常时仍要触发列表重绑，让 Factory 走 pushViews 重试
+        runCatching { mgr.updateAppWidget(id, buildViews(context, mgr, id)) }
+            .onFailure { Log.w("WidgetRefresh", "updateAppWidget id=$id failed", it) }
+        runCatching { mgr.notifyAppWidgetViewDataChanged(id, R.id.widget_list) }
+            .onFailure { Log.w("WidgetRefresh", "notify id=$id failed", it) }
     }
 
     /**
@@ -442,16 +447,68 @@ abstract class ExpiryWidgetBase : AppWidgetProvider() {
          * ColorOS 上广播路径 updateAppWidget 刷静态视图（按钮文字）不可靠，
          * 借列表重绑这条实测可用路径重建整卡直推。按 appWidgetId 反查所属 Provider 类。
          */
-        internal fun pushViews(context: Context, id: Int) {
-            val mgr = AppWidgetManager.getInstance(context)
-            val className = mgr.getAppWidgetInfo(id)?.provider?.className ?: return
-            val provider = when (className) {
+        /** 四类组件统一清单，避免 refreshAll / notifyAll / pushAllViewsNow 漏掉日历类。 */
+        private val WIDGET_CLASSES = listOf(
+            ExpiryWidgetSmall::class.java,
+            ExpiryWidgetMedium::class.java,
+            ExpiryWidgetLarge::class.java,
+            ExpiryWidgetCalendar::class.java,
+        )
+
+        /** 按 appWidgetId 的 provider className 反查实例（无 getComponentName API）。 */
+        private fun providerFor(context: Context, id: Int): AppWidgetProvider? {
+            val className = AppWidgetManager.getInstance(context)
+                .getAppWidgetInfo(id)?.provider?.className
+            return when (className) {
                 ExpiryWidgetSmall::class.java.name -> ExpiryWidgetSmall()
                 ExpiryWidgetMedium::class.java.name -> ExpiryWidgetMedium()
                 ExpiryWidgetLarge::class.java.name -> ExpiryWidgetLarge()
-                else -> return
+                ExpiryWidgetCalendar::class.java.name -> ExpiryWidgetCalendar()
+                else -> null
             }
-            mgr.updateAppWidget(id, provider.buildViews(context, mgr, id))
+        }
+
+        /** 统一构建整卡 RemoteViews：列表类与日历类 buildViews 签名不同。 */
+        private fun buildFor(
+            provider: AppWidgetProvider,
+            context: Context,
+            mgr: AppWidgetManager,
+            id: Int,
+        ): RemoteViews = when (provider) {
+            is ExpiryWidgetCalendar -> provider.buildViews(context, id)
+            is ExpiryWidgetBase -> provider.buildViews(context, mgr, id)
+            else -> error("unsupported widget provider ${provider.javaClass.name}")
+        }
+
+        /** 返回是否直推成功：Factory 仅在成功后记录签名，失败时下次重绑会重试。 */
+        internal fun pushViews(context: Context, id: Int): Boolean = runCatching {
+            val mgr = AppWidgetManager.getInstance(context)
+            val provider = providerFor(context, id) ?: return@runCatching false
+            mgr.updateAppWidget(id, buildFor(provider, context, mgr, id))
+            true
+        }.onFailure { Log.w("WidgetRefresh", "pushViews id=$id failed", it) }
+            .getOrDefault(false)
+
+        /**
+         * 从 App 进程立即直推四类组件的整卡静态视图（头部/日历格/按钮字样/字号）。
+         * 不走广播、不等 Factory 异步重绑：ColorOS 上广播路径 updateAppWidget 不可靠，
+         * 而 App 进程直调 AppWidgetManager.updateAppWidget 与 Factory.pushViews 同路径
+         * 实测可用。用于调整组件字体倍率/主题、跨天等必须「立即」生效的时机。
+         */
+        fun pushAllViewsNow(context: Context) {
+            val mgr = runCatching { AppWidgetManager.getInstance(context) }.getOrNull() ?: return
+            for (clazz in WIDGET_CLASSES) {
+                runCatching {
+                    for (id in mgr.getAppWidgetIds(ComponentName(context, clazz))) {
+                        runCatching {
+                            val provider = providerFor(context, id) ?: return@runCatching
+                            mgr.updateAppWidget(id, buildFor(provider, context, mgr, id))
+                        }.onFailure {
+                            Log.w("WidgetRefresh", "pushViewsNow ${clazz.simpleName} id=$id failed", it)
+                        }
+                    }
+                }.onFailure { Log.w("WidgetRefresh", "pushAllViewsNow ${clazz.simpleName} failed", it) }
+            }
         }
 
         /** App 数据变化时调用：让全部尺寸的列表组件与日历组件一起刷新。 */
@@ -460,12 +517,7 @@ abstract class ExpiryWidgetBase : AppWidgetProvider() {
             // sendBroadcast 抛异常不能连累其它三类，也不能让调用方（App.onCreate、
             // MainActivity.onStart、Receiver 同步段）崩溃——否则当天组件全停在昨天。
             val mgr = runCatching { AppWidgetManager.getInstance(context) }.getOrNull() ?: return
-            for (clazz in listOf(
-                ExpiryWidgetSmall::class.java,
-                ExpiryWidgetMedium::class.java,
-                ExpiryWidgetLarge::class.java,
-                ExpiryWidgetCalendar::class.java,
-            )) {
+            for (clazz in WIDGET_CLASSES) {
                 runCatching {
                     val ids = mgr.getAppWidgetIds(ComponentName(context, clazz))
                     if (ids.isEmpty()) return@runCatching
@@ -476,6 +528,50 @@ abstract class ExpiryWidgetBase : AppWidgetProvider() {
                     )
                 }.onFailure { Log.w("WidgetRefresh", "refresh ${clazz.simpleName} failed", it) }
             }
+        }
+
+        /**
+         * 直接触发四类组件的列表重绑（不走广播）：ColorOS 上「广播→updateAppWidget」
+         * 刷静态视图（按钮字样、头部字号、日历日期、「今天是x」）不可靠，真正生效靠
+         * Factory.onDataSetChanged 的签名比对 → pushViews 直推整卡。从 App 进程直接
+         * notify 绕开广播送达/合并这一环，保证重绑一定发生。
+         */
+        @Suppress("DEPRECATION")
+        fun notifyAll(context: Context) {
+            val mgr = runCatching { AppWidgetManager.getInstance(context) }.getOrNull() ?: return
+            for (clazz in WIDGET_CLASSES) {
+                runCatching {
+                    val ids = mgr.getAppWidgetIds(ComponentName(context, clazz))
+                    val listId = if (clazz == ExpiryWidgetCalendar::class.java) {
+                        R.id.widget_cal_list
+                    } else {
+                        R.id.widget_list
+                    }
+                    for (id in ids) {
+                        runCatching { mgr.notifyAppWidgetViewDataChanged(id, listId) }
+                            .onFailure {
+                                Log.w("WidgetRefresh", "notify ${clazz.simpleName} id=$id failed", it)
+                            }
+                    }
+                }.onFailure { Log.w("WidgetRefresh", "notifyAll ${clazz.simpleName} failed", it) }
+            }
+        }
+
+        /**
+         * 强刷新：广播（刷列表数据）+ 立即直推整卡静态视图 + 立即通知列表重绑，
+         * 并在 400ms 后补发一轮（防第一次被桌面节流；Factory 签名相同自动跳过，重复无害）。
+         * 用于改组件字体倍率/主题、跨天补刷、回到前台等「静态视图必须立刻更新」的时机。
+         * refreshAll 的广播列表已含日历类（日历 onReceive 认 WIDGET_REFRESH），
+         * 不再另发 CALENDAR_WIDGET_REFRESH，避免毫秒级双轮广播被 ColorOS 合并/丢弃。
+         */
+        fun refreshAllNow(context: Context) {
+            refreshAll(context)
+            pushAllViewsNow(context)
+            notifyAll(context)
+            Handler(Looper.getMainLooper()).postDelayed({
+                pushAllViewsNow(context)
+                notifyAll(context)
+            }, 400L)
         }
     }
 }

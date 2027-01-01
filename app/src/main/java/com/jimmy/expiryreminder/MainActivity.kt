@@ -138,7 +138,8 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         ReminderService.scheduleMidnightRefresh(applicationContext)
-        ExpiryWidgetBase.refreshAll(applicationContext)
+        // 前台强刷：跨天后台 notify 若被 ROM 节流，回前台时补回日历日期/「今天是x」与静态字号
+        ExpiryWidgetBase.refreshAllNow(applicationContext)
     }
 
     /** 把启动 Intent 翻译成目标页面；普通点图标启动返回 null（停在主页）。 */

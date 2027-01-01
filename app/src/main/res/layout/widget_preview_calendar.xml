@@ -3,8 +3,8 @@
     日历小组件的选择器静态预览：静态样例数据，视觉与真实渲染一致。
     真实卡片见 widget_calendar.xml；ColorOS 只认 previewImage PNG（由
     tools/gen_widget_preview_calendar.py 生成），本布局仅原生 Android 12+ 启动器生效。
-    样例月份 = 2026 年 11 月（周日起始，29 号今天高亮）。到期标记（数字下方
-    8dp 数字圆标）仅体现在 previewImage PNG，本布局未画。
+    样例月份 = 2026 年 11 月（周日起始，29 号今天高亮）。到期标记（数字下方、
+    顶偏移 10dp、高 10dp 自适应封顶的圆角方块）仅体现在 previewImage PNG，本布局未画。
     4×2 尺寸，间距较原 4×4 压紧。
 -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
