@@ -1,5 +1,12 @@
 # Changelog
 
+## [2.10.1](https://github.com/nickynull/JExpiryReminder/compare/v2.10.0...v2.10.1) (2027-01-01)
+
+
+### Bug Fixes
+
+* **widget:** 日历角标自适应高度与上限，字号/跨天刷新立即生效 ([8605024](https://github.com/nickynull/JExpiryReminder/commit/8605024a79325cee54d0014daa5965ba2fa4c7fa))
+
 ## [2.10.0](https://github.com/nickynull/JExpiryReminder/compare/v2.9.0...v2.10.0) (2026-12-19)
 
 
