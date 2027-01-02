@@ -5,8 +5,14 @@
     固定高度底行会挤压 6 行格子导致角标被压扁，改为均分行）。统计数不再展示。
     到期角标 = 圆角方块（2026-11-30 定案：圆 → 圆角 2dp 方块，宽度充满整格、左右各留 4dp；
     2027-01-01 终案：高度由 WidgetFont 按当月行数/倍率写确定 dp（上限 min(10dp×布局倍率,
-    12dp)，6 行月高倍率时收窄）；marginTop = 1dp + 日期字号×倍率（100% 为 10dp）。
-    勿改回 match_parent + setMaxHeight：EXACTLY 测量下 maxHeight 不生效，拉高卡片后方块撑满整格）
+    12dp)，6 行月高倍率时收窄）；
+    2027-01-02 终案：每格由 FrameLayout 改为竖直 LinearLayout，日期在上、角标在下自然排布，
+    不靠角标 marginTop 绝对定位；日期高度由 WidgetFont 写确定 dp = 9dp×倍率×1.25（含字形盒，
+    覆盖红米 MiSans 字脚不溢出，且与 dayAreaFor 同源，避免 wrap_content 在不同 ROM 上多出
+    2~3dp 不可见行高把角标推到下一行数字上），日期距格顶/角标间距均为 0dp，
+    角标高度 = min(行高 − 日期高度 − 0.5dp 行底余量, 10~12dp 上限)。
+    勿改回 match_parent + setMaxHeight：EXACTLY 测量下 maxHeight
+    不生效，拉高卡片后方块撑满整格）
     左侧 = 当天到期列表，右侧 = 当月日历（静态 42 格固定 6 行，不用
     GridView——ColorOS 上同 RemoteViews 挂两个 collection 会加载失败；
     全部字号用 dp（勿用 sp）。
@@ -190,18 +196,18 @@
             android:layout_height="0dp"
             android:layout_weight="1"
             android:orientation="horizontal">
-            <FrameLayout
+            <LinearLayout
                 android:id="@+id/widget_cal_c1"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d1"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -209,12 +215,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b1"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -222,19 +226,19 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
-            <FrameLayout
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/widget_cal_c2"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d2"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -242,12 +246,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b2"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -255,19 +257,19 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
-            <FrameLayout
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/widget_cal_c3"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d3"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -275,12 +277,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b3"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -288,19 +288,19 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
-            <FrameLayout
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/widget_cal_c4"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d4"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -308,12 +308,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b4"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -321,19 +319,19 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
-            <FrameLayout
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/widget_cal_c5"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d5"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -341,12 +339,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b5"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -354,19 +350,19 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
-            <FrameLayout
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/widget_cal_c6"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d6"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -374,12 +370,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b6"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -387,19 +381,19 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
-            <FrameLayout
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/widget_cal_c7"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d7"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -407,12 +401,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b7"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -420,7 +412,7 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
+            </LinearLayout>
         </LinearLayout>
         <LinearLayout
             android:id="@+id/widget_cal_w2"
@@ -428,18 +420,18 @@
             android:layout_height="0dp"
             android:layout_weight="1"
             android:orientation="horizontal">
-            <FrameLayout
+            <LinearLayout
                 android:id="@+id/widget_cal_c8"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d8"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -447,12 +439,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b8"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -460,19 +450,19 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
-            <FrameLayout
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/widget_cal_c9"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d9"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -480,12 +470,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b9"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -493,19 +481,19 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
-            <FrameLayout
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/widget_cal_c10"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d10"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -513,12 +501,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b10"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -526,19 +512,19 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
-            <FrameLayout
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/widget_cal_c11"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d11"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -546,12 +532,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b11"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -559,19 +543,19 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
-            <FrameLayout
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/widget_cal_c12"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d12"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -579,12 +563,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b12"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -592,19 +574,19 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
-            <FrameLayout
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/widget_cal_c13"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d13"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -612,12 +594,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b13"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -625,19 +605,19 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
-            <FrameLayout
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/widget_cal_c14"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d14"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -645,12 +625,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b14"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -658,7 +636,7 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
+            </LinearLayout>
         </LinearLayout>
         <LinearLayout
             android:id="@+id/widget_cal_w3"
@@ -666,18 +644,18 @@
             android:layout_height="0dp"
             android:layout_weight="1"
             android:orientation="horizontal">
-            <FrameLayout
+            <LinearLayout
                 android:id="@+id/widget_cal_c15"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d15"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -685,12 +663,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b15"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -698,19 +674,19 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
-            <FrameLayout
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/widget_cal_c16"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d16"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -718,12 +694,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b16"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -731,19 +705,19 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
-            <FrameLayout
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/widget_cal_c17"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d17"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -751,12 +725,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b17"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -764,19 +736,19 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
-            <FrameLayout
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/widget_cal_c18"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d18"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -784,12 +756,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b18"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -797,19 +767,19 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
-            <FrameLayout
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/widget_cal_c19"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d19"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -817,12 +787,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b19"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -830,19 +798,19 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
-            <FrameLayout
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/widget_cal_c20"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d20"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -850,12 +818,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b20"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -863,19 +829,19 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
-            <FrameLayout
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/widget_cal_c21"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d21"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -883,12 +849,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b21"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -896,7 +860,7 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
+            </LinearLayout>
         </LinearLayout>
         <LinearLayout
             android:id="@+id/widget_cal_w4"
@@ -904,18 +868,18 @@
             android:layout_height="0dp"
             android:layout_weight="1"
             android:orientation="horizontal">
-            <FrameLayout
+            <LinearLayout
                 android:id="@+id/widget_cal_c22"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d22"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -923,12 +887,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b22"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -936,19 +898,19 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
-            <FrameLayout
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/widget_cal_c23"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d23"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -956,12 +918,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b23"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -969,19 +929,19 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
-            <FrameLayout
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/widget_cal_c24"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d24"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -989,12 +949,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b24"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -1002,19 +960,19 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
-            <FrameLayout
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/widget_cal_c25"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d25"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -1022,12 +980,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b25"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -1035,19 +991,19 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
-            <FrameLayout
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/widget_cal_c26"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d26"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -1055,12 +1011,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b26"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -1068,19 +1022,19 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
-            <FrameLayout
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/widget_cal_c27"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d27"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -1088,12 +1042,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b27"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -1101,19 +1053,19 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
-            <FrameLayout
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/widget_cal_c28"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d28"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -1121,12 +1073,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b28"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -1134,7 +1084,7 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
+            </LinearLayout>
         </LinearLayout>
         <LinearLayout
             android:id="@+id/widget_cal_w5"
@@ -1142,18 +1092,18 @@
             android:layout_height="0dp"
             android:layout_weight="1"
             android:orientation="horizontal">
-            <FrameLayout
+            <LinearLayout
                 android:id="@+id/widget_cal_c29"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d29"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -1161,12 +1111,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b29"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -1174,19 +1122,19 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
-            <FrameLayout
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/widget_cal_c30"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d30"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -1194,12 +1142,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b30"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -1207,19 +1153,19 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
-            <FrameLayout
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/widget_cal_c31"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d31"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -1227,12 +1173,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b31"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -1240,19 +1184,19 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
-            <FrameLayout
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/widget_cal_c32"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d32"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -1260,12 +1204,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b32"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -1273,19 +1215,19 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
-            <FrameLayout
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/widget_cal_c33"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d33"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -1293,12 +1235,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b33"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -1306,19 +1246,19 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
-            <FrameLayout
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/widget_cal_c34"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d34"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -1326,12 +1266,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b34"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -1339,19 +1277,19 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
-            <FrameLayout
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/widget_cal_c35"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d35"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -1359,12 +1297,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b35"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -1372,7 +1308,7 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
+            </LinearLayout>
         </LinearLayout>
         <LinearLayout
             android:id="@+id/widget_cal_w6"
@@ -1380,18 +1316,18 @@
             android:layout_height="0dp"
             android:layout_weight="1"
             android:orientation="horizontal">
-            <FrameLayout
+            <LinearLayout
                 android:id="@+id/widget_cal_c36"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d36"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -1399,12 +1335,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b36"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -1412,19 +1346,19 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
-            <FrameLayout
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/widget_cal_c37"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d37"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -1432,12 +1366,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b37"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -1445,19 +1377,19 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
-            <FrameLayout
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/widget_cal_c38"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d38"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -1465,12 +1397,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b38"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -1478,19 +1408,19 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
-            <FrameLayout
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/widget_cal_c39"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d39"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -1498,12 +1428,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b39"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -1511,19 +1439,19 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
-            <FrameLayout
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/widget_cal_c40"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d40"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -1531,12 +1459,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b40"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -1544,19 +1470,19 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
-            <FrameLayout
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/widget_cal_c41"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d41"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -1564,12 +1490,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b41"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -1577,19 +1501,19 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
-            <FrameLayout
+            </LinearLayout>
+            <LinearLayout
                 android:id="@+id/widget_cal_c42"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="1">
+                android:layout_weight="1"
+                android:orientation="vertical"
+                android:gravity="top|center_horizontal">
 
                 <TextView
                     android:id="@+id/widget_cal_d42"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_gravity="top|center_horizontal"
-                    android:layout_marginTop="1dp"
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:textColor="#1F2D3D"
@@ -1597,12 +1521,10 @@
 
                 <TextView
                     android:id="@+id/widget_cal_b42"
-                android:layout_width="match_parent"
-                android:layout_height="10dp"
-                android:layout_gravity="top|center_horizontal"
-                android:layout_marginStart="4dp"
-                android:layout_marginTop="10dp"
-                android:layout_marginEnd="4dp"
+                    android:layout_width="match_parent"
+                    android:layout_height="10dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_marginEnd="4dp"
                     android:ellipsize="none"
                     android:gravity="center"
                     android:includeFontPadding="false"
@@ -1610,7 +1532,7 @@
                     android:textColor="#FFFFFF"
                     android:textSize="5dp"
                     android:visibility="gone" />
-            </FrameLayout>
+            </LinearLayout>
         </LinearLayout>
 
             <!-- 第 7 行：今天是节日/星期x，与日期行同行高等分（2026-11-29 定案），

@@ -44,12 +44,14 @@ class WidgetFontScaleTest {
     }
 
     @Test
-    fun `角标顶部偏移随日期字号同步下移且间隙紧凑`() {
-        // 1dp 上边距 + 9dp×倍率日期字号：100% 10dp、150% 14.5dp，字体 descent 自带留白
-        assertEquals(10f, WidgetFont.badgeTopFor(1f), 0.0001f)
-        assertEquals(11.8f, WidgetFont.badgeTopFor(1.2f), 0.0001f)
-        assertEquals(14.5f, WidgetFont.badgeTopFor(1.5f), 0.0001f)
-        assertEquals(8.2f, WidgetFont.badgeTopFor(0.8f), 0.0001f)
+    fun `日期区高度随日期字号同步增长且含字形盒`() {
+        // 9dp×倍率×1.25（含 ascent+descent 字形盒，覆盖红米 MiSans 字脚不溢出）：
+        // 100% 11.25dp、138% 15.525dp、150% 16.875dp；
+        // 与 applyCalendarCell 写入的日期高度严格同源，不依赖不同 ROM 的 wrap_content 行高
+        assertEquals(11.25f, WidgetFont.dayAreaFor(1f), 0.0001f)
+        assertEquals(13.5f, WidgetFont.dayAreaFor(1.2f), 0.0001f)
+        assertEquals(16.875f, WidgetFont.dayAreaFor(1.5f), 0.0001f)
+        assertEquals(9f, WidgetFont.dayAreaFor(0.8f), 0.0001f)
     }
 
     @Test
@@ -62,30 +64,53 @@ class WidgetFontScaleTest {
     }
 
     @Test
-    fun `角标高度按行数与倍率自适应且受最大高度硬封顶`() {
-        // 基准取真机两格高卡片最紧凑日历体 120dp：4/5 行月锁 10dp，6 行月按剩余格高收窄不裁切
+    fun `角标高度严格不超行高且受最大高度硬封顶`() {
+        // 基准取真机两格高卡片日历体 120dp：4 行月锁 10dp，5 行月 8.25dp，6 行月 5.39dp
         assertEquals(10f, WidgetFont.badgeHeightFor(1f, 4), 0.0001f)
-        assertEquals(10f, WidgetFont.badgeHeightFor(1f, 5), 0.0001f)
-        assertEquals(120f / 7 - 10f, WidgetFont.badgeHeightFor(1f, 6), 0.0001f)
+        assertEquals(8.25f, WidgetFont.badgeHeightFor(1f, 5), 0.0001f)
+        assertEquals(120f / 7 - 11.75f, WidgetFont.badgeHeightFor(1f, 6), 0.0001f)
         for (weeks in 4..6) {
             org.junit.Assert.assertTrue(
                 "weeks=$weeks", WidgetFont.badgeHeightFor(1.5f, weeks) <= 12f + 1e-4f,
             )
         }
-        // 放大/缩小时均随剩余格高收窄（6 行月 1.2 倍 5.34dp、1.5 倍 2.64dp、0.8 倍 8.94dp）
-        assertEquals(120f / 7 - 11.8f, WidgetFont.badgeHeightFor(1.2f, 6), 0.0001f)
-        assertEquals(120f / 7 - 14.5f, WidgetFont.badgeHeightFor(1.5f, 6), 0.0001f)
-        assertEquals(120f / 7 - 8.2f, WidgetFont.badgeHeightFor(0.8f, 6), 0.0001f)
-        // 不变量：top + height 不超过两格高卡片的当月行高（角标完整不被 FrameLayout 裁切）
-        for (scale in floatArrayOf(0.8f, 1f, 1.2f, 1.5f)) {
+        // 空间不足时只托底 4dp 并由字号同步缩小，绝不硬托底把角标挤到下一行数字上
+        assertEquals(4f, WidgetFont.badgeHeightFor(1.2f, 6), 0.0001f)
+        assertEquals(4f, WidgetFont.badgeHeightFor(1.5f, 6), 0.0001f)
+        assertEquals(120f / 7 - 9.5f, WidgetFont.badgeHeightFor(0.8f, 6), 0.0001f)
+        // 不变量：角标高度恒等于 max(4dp, min(上限, 行高 − 日期高度 − 0.5dp 行底余量))
+        for (scale in floatArrayOf(0.8f, 1f, 1.2f, 1.38f, 1.5f)) {
             for (weeks in 4..6) {
-                val rowH = 120f / (weeks + 1)
-                org.junit.Assert.assertTrue(
+                val avail = 120f / (weeks + 1) - WidgetFont.dayAreaFor(scale) - 0.5f
+                val expected = maxOf(4f, minOf(WidgetFont.badgeMaxHeightFor(scale), avail))
+                assertEquals(
                     "scale=$scale weeks=$weeks",
-                    WidgetFont.badgeTopFor(scale) + WidgetFont.badgeHeightFor(scale, weeks) <= rowH + 1e-4f,
+                    expected, WidgetFont.badgeHeightFor(scale, weeks), 0.0001f,
                 )
             }
         }
+    }
+
+    @Test
+    fun `日历体高度按组件实际高度推算，拉高后角标涨到上限`() {
+        // 100% 倍率两格高卡片 173dp → 120dp，不加 options 补偿（实测上报准确）
+        assertEquals(120f, WidgetFont.calendarBodyHeightFor(173f, 1f), 0.0001f)
+        // 极小 options 值钳到下限，避免负行高
+        assertEquals(60f, WidgetFont.calendarBodyHeightFor(50f, 1f), 0.0001f)
+        // 100% 6 行月：行高 120/7=17.14dp，扣日期区 11.25dp 与 0.5dp 余量后角标 5.39dp
+        assertEquals(120f / 7 - 11.75f, WidgetFont.badgeHeightFor(1f, 6, 120f), 0.0001f)
+        // 138% 倍率两格高紧凑时，角标托底 4dp、字号同步缩到 2.5dp 防裁（需拉高卡片）
+        val compactBody = WidgetFont.calendarBodyHeightFor(173f, 1.38f)
+        assertEquals(106.7f, compactBody, 0.0001f)
+        assertEquals(4f, WidgetFont.badgeHeightFor(1.38f, 6, compactBody), 0.0001f)
+        assertEquals(2.5f, (4f - 1f) / 1.2f, 0.0001f)
+        // 拉高到 300dp 后：日历体 233.7dp，6 行月角标达到 12dp 上限，完整容纳 6.9dp 字号
+        val tallBody = WidgetFont.calendarBodyHeightFor(300f, 1.38f)
+        assertEquals(233.7f, tallBody, 0.0001f)
+        assertEquals(12f, WidgetFont.badgeHeightFor(1.38f, 6, tallBody), 0.0001f)
+        org.junit.Assert.assertTrue(
+            12f >= WidgetFont.badgeTextSizeFor(1.38f),
+        )
     }
 
     @Test

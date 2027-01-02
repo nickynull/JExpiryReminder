@@ -7,15 +7,19 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
+import android.util.SizeF
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
+import androidx.core.os.BundleCompat
 import com.jimmy.expiryreminder.MainActivity
 import com.jimmy.expiryreminder.R
 import com.jimmy.expiryreminder.core.ExpiryStatus
 import com.jimmy.expiryreminder.notify.ReminderService
 import java.time.LocalDate
 import java.time.YearMonth
+import kotlin.math.abs
 
 /**
  * 日历小组件（4×2）：
@@ -28,7 +32,13 @@ import java.time.YearMonth
  *   日期数字 9dp 顶对齐，正下方紧凑挂满格宽数字圆角方块（白字 5dp，
  *   显当天到期数，≥5 显 5+；2026-11-30 定案：圆 → 圆角 2dp 方块，宽度充满整格；
  *   2027-01-01 终案：高度由 WidgetFont 按当月行数/倍率写确定 dp（上限 10~12dp，
- *   卡片拉高后不再胀高），marginTop = 1dp + 日期字号×倍率（100% 10dp，间隙紧凑））。
+ *   卡片拉高后不再胀高）；
+ *   2027-01-02 终案：每格改竖直 LinearLayout，日期在上（确定高度 9dp×倍率×1.25，含字形盒，
+ *   覆盖红米 MiSans 字脚不溢出、且与 dayAreaFor 同源，避免 wrap_content 多出不可见行高）、
+ *   角标在下自然排布，不靠角标 marginTop 绝对定位，XML 边距 0dp；
+ *   角标高度按 AppWidgetOptions 实际高度推算（不加补偿，实测 options 准确），
+ *   严格 = min(真实行高 − 日期高度 − 0.5dp 行底余量, 10~12dp 上限)，
+ *   字号按高度钳制，保证不贴下一行日期数字、白字不被裁）。
  *   （2026-11-29 压紧版定案；底行改等高行：固定高度底行会挤压 6 行格子
  *   导致圆标被压扁，2026-11-29 晚定案）
  *
@@ -162,9 +172,45 @@ class ExpiryWidgetCalendar : AppWidgetProvider() {
         views.setPendingIntentTemplate(R.id.widget_cal_list, mainPendingIntent(context))
 
         // 右侧日历：静态 42 格逐格赋值（无第二 collection / adapter）
-        fillCalendar(context, views, dark, palette)
+        // 角标高度按组件实际高度自适应（拉高卡片后能涨到上限），读不到再回退两格高基准
+        fillCalendar(context, views, dark, palette, calendarBodyHeight(context, id))
 
         return views
+    }
+
+    /** 读取组件实际高度（dp）并推算日历体高度；读不到时回退 WidgetFont 的两格高基准。 */
+    private fun calendarBodyHeight(context: Context, id: Int): Float {
+        val options = runCatching {
+            AppWidgetManager.getInstance(context).getAppWidgetOptions(id)
+        }.getOrNull() ?: return WidgetFont.BASE_CAL_BODY_H
+        val widgetH = actualWidgetHeightDp(options)
+        return if (widgetH > 0f) {
+            WidgetFont.calendarBodyHeightFor(widgetH, WidgetFont.scale())
+        } else {
+            WidgetFont.BASE_CAL_BODY_H
+        }
+    }
+
+    /** 优先取 OPTION_APPWIDGET_SIZES 中宽度最接近当前宽度的 size 高度，回退 MAX/MIN_HEIGHT。 */
+    private fun actualWidgetHeightDp(options: Bundle): Float {
+        val minW = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).toFloat()
+        val maxW = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_WIDTH).toFloat()
+        val curW = (minW + maxW) / 2f
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val sizes = BundleCompat.getParcelableArrayList(
+                options, AppWidgetManager.OPTION_APPWIDGET_SIZES, SizeF::class.java,
+            )
+            if (!sizes.isNullOrEmpty() && curW > 0f) {
+                val best = sizes.minByOrNull { abs(it.width - curW) }
+                if (best != null && best.height > 0f) return best.height
+            }
+        }
+        val maxH = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).toFloat()
+        return if (maxH > 0f) {
+            maxH
+        } else {
+            options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT).toFloat()
+        }
     }
 
     /** 逐格填充当月日历：日期数字（9dp 顶对齐）、今天高亮、到期数圆标（数字下方）、点击定位。 */
@@ -173,6 +219,7 @@ class ExpiryWidgetCalendar : AppWidgetProvider() {
         views: RemoteViews,
         dark: Boolean,
         palette: WidgetPalette,
+        bodyH: Float,
     ) {
         val snapshot = WidgetData.loadCalendar(context)
         val today = LocalDate.now()
@@ -203,7 +250,7 @@ class ExpiryWidgetCalendar : AppWidgetProvider() {
             val dayView = dayIds[i]
             val badgeView = badgeIds[i]
             // 日历格日期数字 / 角标数字按倍率缩放（基准 9dp / 5dp）；角标高度按行数/倍率自适应并硬封顶
-            WidgetFont.applyCalendarCell(views, dayView, badgeView, weeksUsed)
+            WidgetFont.applyCalendarCell(views, dayView, badgeView, weeksUsed, bodyH)
             val dayNum = i - leading + 1
             if (dayNum < 1 || dayNum > month.lengthOfMonth()) {
                 views.setTextViewText(dayView, "")
@@ -224,7 +271,7 @@ class ExpiryWidgetCalendar : AppWidgetProvider() {
             )
             val day = snapshot.days[date.toString()]
             if (day != null && day.count > 0) {
-                // 数字圆角方块：位置/高度上限由 WidgetFont 设好，这里只补数量与颜色
+                // 数字圆角方块：高度由 WidgetFont 设好，位置由竖直 LinearLayout 自然排在日期下方，这里只补数量与颜色
                 views.setViewVisibility(badgeView, android.view.View.VISIBLE)
                 views.setTextViewText(badgeView, if (day.count >= 5) "5+" else day.count.toString())
                 views.setInt(badgeView, "setBackgroundResource", badgeRes(day.status, dark))

@@ -19,10 +19,12 @@
   （Provider 代码 setTextViewTextSize 10dp 覆盖 XML 的 12dp）
 - 日历: 星期表头 9dp（周日起始，日/六 #E24B4A 其余 #8A94A6），下余高度按
   可见 weight 行均分（5 周月 = 5 日期行 + 1「今天是x」行 = 6 行）
-- 格: 日期 9dp 顶对齐 +1dp；「今天」整格 #1AE6A23C 6dp 圆角（10% alpha 折算）；
+- 格: 日期 9dp 顶对齐（距格顶 0dp）；「今天」整格 #1AE6A23C 6dp 圆角（10% alpha 折算）；
+  每格为竖直 LinearLayout（2027-01-02 终案）：日期在上、角标在下自然排布，
+  日期高度由 WidgetFont 写确定 dp = 9dp×倍率×1.25（含字形盒），XML 边距 0dp，
+  角标不靠 marginTop 绝对定位；
   角标 = 满格宽左右各留 4dp 外边距（2026-11-30 用户定案方案 B）、2dp 圆角方块，
-  顶偏移 = 1dp + 日期字号×倍率（100% 为 10dp），高度 = min(两格高卡格高 − 顶偏移, 10dp)
-  （2027-01-01 终案，真卡由 WidgetFont 写确定 dp 高度实现，上限 10~12dp），白字 5dp 居中；
+  高度 = min(格高 − 日期高度 − 0.5dp 行底余量, 10dp)（真卡上限 10~12dp），白字 5dp 居中；
   状态色 widget_badge_*：expired #F56C6C / soon #E6A23C
 - 文字定位: Android includeFontPadding=false 时 TextView 高 = ascent+descent，
   用 PIL font.getmetrics() 同源计算，baseline = top + ascent
@@ -186,11 +188,13 @@ def main():
             if d == 29:  # 今天：整格 #1AE6A23C 6dp 圆角，数字加粗主色
                 rounded(draw, (cx, row_top, cx + cell_w, row_top + row_h_grid), 6, TODAY_BG)
             num_color = ACCENT if d == 29 else TITLE
-            text_top(draw, cx + cell_w / 2, row_top + 1, str(d), 9, num_color, bold=(d == 29))
-            if d in badges:  # 满格宽角标：左右各留 4dp，顶 +10dp，高 min(剩余格高, 10dp)，白字 5dp 居中
+            date_top = row_top
+            date_h = 9 * 1.25  # 日期确定高度（含字形盒），与 WidgetFont.dayAreaFor 同源
+            text_top(draw, cx + cell_w / 2, date_top, str(d), 9, num_color, bold=(d == 29))
+            if d in badges:  # 竖直 LinearLayout 自然排在日期下方：min(格高 − 日期高度 − 0.5dp 余量, 10dp)
                 color, label = badges[d]
-                b_top = row_top + 10
-                b_h = min(row_h_grid - 10, 10)
+                b_top = date_top + date_h
+                b_h = min(row_h_grid - date_h - 0.5, 10)
                 rounded(draw, (cx + 4, b_top, cx + cell_w - 4, b_top + b_h), 2, color)
                 text_mid(draw, cx + cell_w / 2, b_top + b_h / 2, label, 5, WHITE)
         row_top += row_h_grid
