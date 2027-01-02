@@ -1,5 +1,13 @@
 # Changelog
 
+## [2.10.2](https://github.com/nickynull/JExpiryReminder/compare/v2.10.1...v2.10.2) (2027-01-02)
+
+
+### Bug Fixes
+
+* **edit:** 到期日期控件移除日历图标，与生产日期一致 ([f8c2edd](https://github.com/nickynull/JExpiryReminder/commit/f8c2eddc83219155421982b3cb33d24af6addd7e))
+* **widget:** 日历日期格与角标采用确定性几何尺寸 ([949e0f1](https://github.com/nickynull/JExpiryReminder/commit/949e0f1e94f8f188a60c1a879fb5d157b721e580))
+
 ## [2.10.1](https://github.com/nickynull/JExpiryReminder/compare/v2.10.0...v2.10.1) (2027-01-01)
 
 
