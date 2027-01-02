@@ -47,7 +47,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material3.AlertDialog
@@ -1039,13 +1038,6 @@ fun EditScreen(
                                 } else {
                                     SelectBox(
                                         text = expireAt.ifEmpty { "选择日期" },
-                                        leading = {
-                                            Icon(
-                                                Icons.Filled.DateRange, contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.size(16.dp),
-                                            )
-                                        },
                                         trailing = if (expireAt.isNotEmpty()) {
                                             {
                                                 DateClearButton(
